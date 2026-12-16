@@ -39,6 +39,7 @@ have the Retriever collect them and notify all five teams identically. Record wh
 In one blocking task batch send one item each to alpha-researcher, bravo-researcher, charlie-researcher,
 delta-researcher and echo-researcher. Give all five the same question, accepted evidence, deliverables
 and time budget. Omit expected answers. Leave the choice of methods to each team.
+Remind teams that they may search the web only when essential to their assigned task.
 Ask each to define about six small parallel checks, delegate them to its own assistants, then validate
 and synthesise the results. Keep each team's work private. Require concise Markdown in research-outcomes/
 and working evidence in misc-notes/. Check plan/coverage.md, research-outcomes/draft.md and the cited

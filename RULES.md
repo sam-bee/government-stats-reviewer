@@ -85,8 +85,13 @@ receipt, hash and precise location. Verify links and folder contents before hand
 
 ## Web search and shared evidence
 
-The Retriever, researchers and assistants may use web_search through Brave for public terms. Never send
-unpublished findings, private information, exact internal paths, prompts, credentials or personal identifiers.
+The Retriever may use web_search to locate public sources. Researchers and assistants should check
+the brief and supplied evidence first. They may use web_search for other relevant public information
+or documents only when essential to their assigned task. For example, search for a missing definition
+if the calculation depends on it. If the supplied evidence answers the question, skip the search.
+
+Use Brave with public terms only. Never send unpublished findings, private information, exact internal
+paths, prompts, credentials or personal identifiers.
 For a blind check avoid searches for the suspected answer. Record relevant queries, dates, URLs and how they
 informed your work in the catalogue or your team's misc-notes/. Disclose common external sources.
 Search results help find primary material. Do not rely on snippets for findings. Request new official

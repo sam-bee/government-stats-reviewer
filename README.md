@@ -116,10 +116,15 @@ delegation. [Workspace policy](pipeline/workspace.py) runs each command in fresh
 no external network, host home, credentials or Git history. Researchers share files only with their
 own assistants. They have read-only access to the brief, sources and any permitted skills.
 The Reviewer and Lead can read all five teams. Direct peer and cross-instance messaging are disabled.
-Brave queries leave the machine through OMP. Query only public terms. The rules on what agents may send
-are instructions. The offline shell cannot prevent disclosure through an authorised search tool. Check the local event log
-against the reports before relying on model attribution. This isolates files. Teams can still share statistical
-assumptions. Neutral dispatches and shared-input records still matter.
+
+Researchers and assistants check the supplied evidence first. They may search the web for other
+information or documents only when essential to their assigned task. The Retriever may search for
+public sources during collection. Brave queries leave the machine through OMP. Use public terms only.
+Agents judge when a search is essential. The offline shell cannot prevent disclosure through an
+authorised search tool.
+
+Check the local event log against the reports before relying on model attribution. Teams can still
+share statistical assumptions. Neutral dispatches and shared-input records still matter.
 
 The [Retriever](pipeline/audit_fetch.py) validates public HTTPS destinations, follows only approved UK
 official hosts, limits each file to 180 MiB and preserves the original bytes and SHA-256 receipts.
