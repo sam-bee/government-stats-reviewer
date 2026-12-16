@@ -1,0 +1,13 @@
+# OMP resolves credentials through /login or the environment (see .env.example).
+# This order only breaks ties when more than one provider offers a model ID.
+modelProviderOrder:
+  - openai-codex
+  - openai
+  - google
+  - deepseek
+
+modelRoles:
+  default: openai-codex/gpt-6.3-astra:high
+
+task:
+  maxRecursionDepth: 2
