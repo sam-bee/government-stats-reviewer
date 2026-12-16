@@ -46,11 +46,13 @@ def sandbox(role, command):
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--ro-bind", str(ROOT / ".venv"), "/venv",
         "--ro-bind", str(ROOT / "RULES.md"), "/RULES.md",
-        "--ro-bind", str(ROOT / ".omp/skills"), "/skills",
         "--ro-bind", directory(SOURCES), "/sources",
         "--bind" if role == "main" else "--ro-bind", directory(BRIEF), "/brief",
         "--bind", directory(ROLE_WORK[role]), "/work",
     ]
+    # Echo compares the same model and shared rules without access to the skill files.
+    if role not in ("echo-researcher", "echo-research-assistant"):
+        args += ["--ro-bind", str(ROOT / ".omp/skills"), "/skills"]
     if role in ("main", "reviewer"):
         for name, folder in TEAMS.items():
             args += ["--ro-bind", directory(folder), "/" + name]
