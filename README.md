@@ -1,26 +1,96 @@
 # Public Data Research Harness
 
-Run `omp` from the root of this repository. The checkout includes the Lead and six specialist profiles.
-No sibling agent repository or symbolic links are required.
+Give the Lead a public statistics question. It commissions a source collection, checks the coverage,
+runs two independent research teams, sends each back to check its gaps and commissions a comparison.
+The output is a set of testable claims for human review. No step publishes a finding.
 
-## Getting started
+## Setup
 
-1. Install [Oh My Pi](https://github.com/can1357/oh-my-pi#install).
-2. Start `omp` and use `/login` to connect the providers you need. The Lead and OpenAI researchers use
-   OpenAI Codex. The Gemini researchers use Google AI Ultra. The Reviewer and Document Retriever use DeepSeek.
-   Keep credentials local. For optional API keys, see [the example environment file](.env.example).
-3. Set out the question, scope, official sources, methods and shared notes in the project's research brief.
-   The default location is `../research-content/00-research-brief/README.md`. For a different project, give the
-   Lead the brief's location and include it in assignments. Keep source files and research results in that project.
+This Linux harness targets [Oh My Pi 19.7.0](https://github.com/can1357/oh-my-pi/tree/v19.7.0)
+and Python 3.14. Install Bubblewrap, Python venv support, Poppler utilities, ripgrep, unzip and jq.
+Use a trusted checkout on a machine where unprivileged Bubblewrap works.
 
-## Configuration
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r pipeline/requirements.txt
+./run
+```
 
-- [OMP settings](.omp/config.yml) select the Lead model and allow two levels of delegation.
-- [Shared rules](RULES.md) cover research ethics and independent work for the Lead and all specialists.
-  These instructions do not enforce filesystem isolation.
-- [Lead guidance](.omp/AGENTS.md) and the [system template](.omp/SYSTEM_TEMPLATE.md) define the main session.
-- [Specialist profiles](.omp/agents/) define the models, tools and responsibilities for each role.
-  Each researcher can delegate to its own provider's research assistant.
+Authenticate the three providers locally in OMP. OpenAI Codex serves the Lead and OpenAI team.
+Google AI Ultra serves the Gemini team. DeepSeek serves acquisition and review. The Retriever uses
+Brave via an OMP Brave credential or `BRAVE_API_KEY` in an ignored local `.env`. Official HTTPS downloads
+work without a search key. Never put tokens in prompts, receipts, project files or commands.
 
-Use `omp render-system` to inspect the Lead context and `omp render-system --tool task` to check which roles
-OMP discovers without sending an investigation to a model.
+Use **./run** for investigations. It starts OMP with an explicit extension and tool list, an offline
+workspace check and private role activity records under `.runtime/`. Bare OMP and custom overrides
+are outside this launch contract. Review upstream changes to OMP before updating.
+
+## Research record
+
+Use a dedicated content directory for each investigation. The default is `../research-content`.
+Select an alternative with `AUDIT_CONTENT_DIR=/absolute/path ./run`. Start from a clean tree with
+no home directories, links, nested mounts, secrets or repositories inside the working directories.
+The launcher creates missing folders. Give the Lead a topic or prepare a brief in advance.
+
+| Directory | Contents | Author |
+|---|---|---|
+| `00-research-brief/` | README.md, shared scope, assumptions and evidence changes | Lead |
+| `01-raw-official-documents/` | Original objects, fetches.jsonl, catalogue/index.md | Retriever |
+| `02-openai-research/`, `03-gemini-research/` | plan/coverage.md, tools, misc-notes, research-outcomes with draft.md and final.md | Each team |
+| `04-deepseek-review/` | review.md and independent calculations | Reviewer |
+| `05-lead-summary/` | stages.md and summary.md | Lead |
+
+The [Lead workflow](.omp/AGENTS.md), [shared rules](RULES.md), [profiles](.omp/agents/) and
+[skills](.omp/skills/) explain the assignments. A batch allows six concurrent tasks per delegating
+session. Two researchers can each send work to their own assistant. They can use smaller batches when
+appropriate. Each specialist has to return its results before the caller continues.
+
+## Access and limitations
+
+The [extension](.omp/extensions/audit.ts) accepts the role from OMP. It checks role, provider, tools and
+delegation. [Workspace policy](pipeline/workspace.py) runs each command in fresh Linux namespaces with
+no external network, host home, credentials, Git history or other team's directory. Inputs and shared
+skills are mounted read-only. Researchers share files with their own assistants. The Reviewer and Lead
+can read both teams. Direct peer and cross-instance messaging are disabled. Check the local event log
+against the reports before relying on model attribution. This isolates files. Teams can still share statistical
+assumptions. The Lead can see both teams, so neutral dispatches and shared-input records still matter.
+
+The [Retriever](pipeline/audit_fetch.py) validates public HTTPS destinations, follows only approved UK
+official hosts, limits each file to 180 MiB and preserves the original bytes and SHA-256 receipts.
+Check content against the source publication. Transport success alone cannot verify meaning. Additional
+domains require review. Downloaded files are untrusted. Never run submitted scripts on the host.
+OMP, its operator, configured providers and the extension are trusted. This is not a VM or an adversarial
+multi-user boundary. Processes share system software and local disk capacity. Calls have time, address
+space, output and per-file limits. Keep a private backup of original files, manifests and reports.
+The operator handles version control outside the agent sandbox.
+
+## Tests without model calls
+
+```bash
+PYTHONPATH=pipeline python3 -B -m unittest discover -s tests -v
+node tests/policy.mjs
+```
+
+The first command checks retrieval and real Bubblewrap boundaries. The second tests the extension policy
+with simulated OMP contexts, using Node 22 or later. Neither starts OMP.
+
+## Version control
+
+Work directly on `master` by default. Use a feature branch when requested or when there is a specific reason to keep
+work separate, such as an experiment.
+
+Keep history linear. Never create merge commits. Use `git pull --rebase` to pick up upstream changes. Rebase feature
+branches onto the latest `master` before integrating them with `git merge --ff-only`. If rebasing a published feature
+branch requires a force push, use `--force-with-lease`. Never use an unconditional force push.
+
+Commit completed work as you go. Keep each commit small, focused and independently verifiable where practical. A task
+may warrant several commits. Unless told otherwise, push completed work to the project's own remote (`origin`).
+
+For small changes, prefer a one-line message that gives the specific reason first, followed by the change in the
+imperative. Use whichever opening reads naturally.
+
+`To/Because/For/So that [reason for change], [what changed]`
+
+For example, `To make data available for analysis, add public report`.
+
+For larger changes, use a descriptive subject and a concise bulleted body where helpful.

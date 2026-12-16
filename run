@@ -1,0 +1,13 @@
+#!/bin/bash
+# Start a fresh session in this checkout. CLI flags belong to the operator.
+set -eu
+umask 077
+cd -- "$(dirname -- "$0")"
+export AUDIT_CONTENT_DIR="$(realpath -m -- "${AUDIT_CONTENT_DIR:-../research-content}")"
+test -x .venv/bin/python || { echo 'Prepare .venv first (see README).' >&2; exit 1; }
+python3 -I pipeline/workspace.py prepare
+python3 -I pipeline/workspace.py main shell 'test -r /RULES.md && python -c "import pandas, openpyxl, xlrd, pypdf, bs4"'
+mkdir -p .runtime
+export AUDIT_EVENTS="$PWD/.runtime/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
+exec omp --trusted-extension "$PWD/.omp/extensions/audit.ts" --tools audit_shell,task \
+  --no-lsp --no-title --no-judge --no-spotlight "$@"
