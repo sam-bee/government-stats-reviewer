@@ -1,20 +1,26 @@
 """Broker for OMP's project extension. Only the trusted extension supplies a role."""
+import json
 import os
 from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR", ROOT.parent / "research-content")).resolve()
+ROSTER = json.loads((ROOT / "pipeline/roster.json").read_text())
+CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or ROOT.parent / ROSTER["defaultContent"]).resolve()
 BRIEF = "00-research-brief"
 SOURCES = "01-raw-official-documents"
-REVIEW = "04-deepseek-review"
-SUMMARY = "05-lead-summary"
-TEAMS = {"openai": "02-openai-research", "gemini": "03-gemini-research"}
+REVIEW = ROSTER["reviewer"]["folder"]
+SUMMARY = ROSTER["main"]["folder"]
+TEAMS = {name: team["folder"] for name, team in ROSTER["teams"].items()}
 RETRIEVER = "document-retriever"
-ROLE_WORK = {"main": SUMMARY, RETRIEVER: SOURCES + "/catalogue", "reviewer": REVIEW}
-for provider, folder in TEAMS.items():
+ROLE_WORK = {role: ROSTER[role]["folder"] for role in ("main", RETRIEVER, "reviewer")}
+SKILL_ROLES = set(ROLE_WORK)
+for name, team in ROSTER["teams"].items():
     for suffix in ("researcher", "research-assistant"):
-        ROLE_WORK[provider + "-" + suffix] = folder
+        role = f"{name}-{suffix}"
+        ROLE_WORK[role] = team["folder"]
+        if team["skills"]:
+            SKILL_ROLES.add(role)
 
 
 def directory(relative):
@@ -26,14 +32,18 @@ def directory(relative):
 
 def prepare():
     """Create the standard project layout without replacing existing work."""
-    for item in [BRIEF, SOURCES, *ROLE_WORK.values()]:
+    if any(path.name not in TEAMS.values() for path in CONTENT.glob("??-*-research")):
+        raise ValueError("Different team folders found. Choose a fresh AUDIT_CONTENT_DIR.")
+    folders = [BRIEF, SOURCES, *dict.fromkeys(ROLE_WORK.values())]
+    for team in TEAMS.values():
+        folders.extend(f"{team}/{child}" for child in ("plan", "tools", "misc-notes", "research-outcomes"))
+    for item in folders:
         path = CONTENT / item
         if path.resolve() != path:
             raise ValueError(f"Linked directory refused: {item}")
+    for item in folders:
+        path = CONTENT / item
         path.mkdir(parents=True, exist_ok=True)
-    for team in TEAMS.values():
-        for folder in ("plan", "tools", "misc-notes", "research-outcomes"):
-            (CONTENT / team / folder).mkdir(exist_ok=True)
 
 
 def sandbox(role, command):
@@ -50,8 +60,7 @@ def sandbox(role, command):
         "--bind" if role == "main" else "--ro-bind", directory(BRIEF), "/brief",
         "--bind", directory(ROLE_WORK[role]), "/work",
     ]
-    # Echo compares the same model and shared rules without access to the skill files.
-    if role not in ("echo-researcher", "echo-research-assistant"):
+    if role in SKILL_ROLES:
         args += ["--ro-bind", str(ROOT / ".omp/skills"), "/skills"]
     if role in ("main", "reviewer"):
         for name, folder in TEAMS.items():
@@ -73,6 +82,7 @@ def main():
     os.umask(0o077)
     if sys.argv[1:] == ["prepare"]:
         prepare()
+        print(CONTENT)
         return
     role, action, value = sys.argv[1:]
     if role not in ROLE_WORK:

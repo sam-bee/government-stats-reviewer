@@ -1,34 +1,39 @@
 // OMP 19.7.0. The application supplies the role. No role or mount options come from the model.
 import { execFile } from "node:child_process";
-import { appendFileSync } from "node:fs";
+import { appendFileSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const lead = ["document-retriever", "openai-researcher", "gemini-researcher", "reviewer"];
-const searchRoles = new Set([
-  "document-retriever", "openai-researcher", "openai-research-assistant",
-  "gemini-researcher", "gemini-research-assistant",
-]);
-const children = new Map([
-  ["main", lead],
-  ["openai-researcher", ["openai-research-assistant"]],
-  ["gemini-researcher", ["gemini-research-assistant"]],
-]);
-const providers = new Map([
-  ["main", "openai-codex"], ["reviewer", "deepseek"], ["document-retriever", "deepseek"],
-  ["openai-researcher", "openai-codex"], ["openai-research-assistant", "openai-codex"],
-  ["gemini-researcher", "google-ai-ultra"], ["gemini-research-assistant", "google-ai-ultra"],
-]);
+// ./run starts OMP in the trusted checkout. Keep the roster out of the agents' mounts.
+const roster = JSON.parse(readFileSync(join(process.cwd(), "pipeline/roster.json"), "utf8"));
+const roles = new Map(["main", "document-retriever", "reviewer"].map(name => [name, roster[name]]));
+const lead = ["document-retriever", "reviewer"];
+const children = new Map([["main", lead]]);
+for (const [alias, team] of Object.entries(roster.teams)) {
+  const researcher = alias + "-researcher";
+  const assistant = alias + "-research-assistant";
+  roles.set(researcher, team);
+  roles.set(assistant, team);
+  lead.push(researcher);
+  children.set(researcher, [assistant]);
+}
 
 function role(ctx) {
-  return ctx.agent.kind === "main" ? "main" : ctx.agent.name;
+  if (ctx.agent.kind === "main") return "main";
+  return ctx.agent.name === "main" ? undefined : ctx.agent.name;
+}
+
+function mismatch(ctx) {
+  const profile = roles.get(role(ctx));
+  if (!profile || profile.model !== ctx.model?.provider + "/" + ctx.model?.id) return "provider-blocked";
+  if (profile.skills === false && ctx.skills?.length !== 0) return "skills-blocked";
 }
 
 function allowed(ctx) {
   const name = role(ctx);
-  if (!providers.has(name)) return [];
+  if (!roles.has(name)) return [];
   const tools = ["audit_shell"];
   if (children.has(name)) tools.push("task", "wait");
-  if (searchRoles.has(name)) tools.push("web_search");
+  if (name !== "main" && name !== "reviewer") tools.push("web_search");
   if (name === "document-retriever") tools.push("fetch_official");
   return tools;
 }
@@ -43,7 +48,7 @@ function record(ctx, event, more = {}) {
 
 function permission(ctx, tool, input) {
   if (!allowed(ctx).includes(tool)) return "Tool unavailable for this role. Use audit_shell for files.";
-  if (providers.get(role(ctx)) !== ctx.model?.provider) return "Unexpected provider. Report blocked work to the Lead.";
+  if (mismatch(ctx)) return "Unexpected role configuration. Report blocked work to the Lead.";
   if (tool === "web_search" && (input?.model !== undefined ||
       ![undefined, "auto", "brave"].includes(input?.provider))) {
     return "Only Brave search is allowed. Omit model and provider.";
@@ -91,7 +96,7 @@ export default function audit(pi) {
   const z = pi.zod;
   pi.registerTool({
     name: "audit_shell", label: "Audit workspace", loadMode: "essential",
-    description: "Run Bash in the role's offline Linux workspace (/work). Read with cat, ls or rg. Write files with cat heredocs. Use python for scripts. Read /RULES.md, /brief, /sources and /skills. Each invocation gets fresh /tmp.",
+    description: "Run Bash in the role's offline Linux workspace (/work). Read with cat, ls or rg. Write files with cat heredocs. Use python for scripts. Read /RULES.md, /brief and /sources. Each invocation gets fresh /tmp.",
     parameters: z.object({command: z.string()}),
     execute: (_id, args, signal, _update, ctx) => invoke(ctx, "audit_shell", args.command, signal),
   });
@@ -104,12 +109,23 @@ export default function audit(pi) {
   pi.on("session_start", async (_event, ctx) => {
     const names = allowed(ctx);
     await pi.setActiveTools(pi.getActiveTools().filter(name => names.includes(name)));
-    record(ctx, "start", {tools: pi.getActiveTools()});
+    record(ctx, "start", {tools: pi.getActiveTools(), skillCount: ctx.skills?.length});
+  });
+  // Record one usage row per assistant response. Streaming updates repeat partial counts.
+  pi.on("message_end", ({message}, ctx) => {
+    if (message.role !== "assistant") return;
+    const usage = {};
+    for (const field of ["input", "cacheRead", "cacheWrite", "output", "totalTokens", "reasoningTokens"]) {
+      const count = message.usage?.[field];
+      if (Number.isSafeInteger(count) && count >= 0) usage[field] = count;
+    }
+    record(ctx, "usage", {usage});
   });
   // OMP can resolve an unavailable profile to its parent's model at initial dispatch.
   pi.on("before_provider_request", (_event, ctx) => {
-    if (!providers.has(role(ctx)) || providers.get(role(ctx)) !== ctx.model?.provider) {
-      record(ctx, "provider-blocked");
+    const issue = mismatch(ctx);
+    if (issue) {
+      record(ctx, issue);
       ctx.abort();
       return {};
     }
@@ -122,7 +138,7 @@ export default function audit(pi) {
     if (event.toolName === "web_search") return {input: {...event.input, provider: "brave"}};
   });
   pi.on("before_subagent_spawn", (event, ctx) => {
-    const ok = children.get(role(ctx))?.includes(event.agent);
+    const ok = !mismatch(ctx) && children.get(role(ctx))?.includes(event.agent);
     record(ctx, ok ? "delegate" : "blocked", {child: event.agent});
     if (!ok) return {block: true, reason: "Choose an assigned specialist for your role."};
   });

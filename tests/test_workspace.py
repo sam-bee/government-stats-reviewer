@@ -6,15 +6,18 @@ import unittest
 
 from workspace import ROOT, ROLE_WORK, TEAMS, SOURCES, BRIEF
 
+ALIASES = ("alpha", "bravo", "charlie", "delta", "echo")
+
 
 class Boundaries(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.content = Path(tmp.name)
+        self.content = Path(tmp.name).resolve()
         self.env = dict(os.environ, AUDIT_CONTENT_DIR=tmp.name, PRIVATE_TEST="hidden")
         self.runner = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/workspace.py")]
-        subprocess.run(self.runner + ["prepare"], env=self.env, check=True)
+        prepared = subprocess.check_output(self.runner + ["prepare"], env=self.env, text=True)
+        self.assertEqual(prepared.strip(), str(self.content))
         for team in TEAMS.values():
             (self.content/team/"secret").write_text(team)
         (self.content/SOURCES/"source").write_text("public")
@@ -28,14 +31,38 @@ class Boundaries(unittest.TestCase):
         proc = self.call(role, "set -eu\n" + cmd)
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
+    def test_layout(self):
+        expected = {name: f"{i:02}-{name}-research" for i, name in enumerate(ALIASES, 2)}
+        self.assertEqual(TEAMS, expected)
+        roles = {"main": "08-lead-summary", "reviewer": "07-review",
+                 "document-retriever": "01-raw-official-documents/catalogue"}
+        for alias, folder in expected.items():
+            for child in ("plan", "tools", "misc-notes", "research-outcomes"):
+                self.assertTrue((self.content/folder/child).is_dir())
+            for suffix in ("researcher", "research-assistant"):
+                roles[f"{alias}-{suffix}"] = folder
+        self.assertEqual(ROLE_WORK, roles)
+        subprocess.run(self.runner + ["prepare"], env=self.env, check=True, capture_output=True)
+        self.assertEqual((self.content/BRIEF/"README.md").read_text(), "brief")
+
+    def test_preserve_prior_run(self):
+        old = self.content/"previous"
+        (old/"02-other-research").mkdir(parents=True)
+        proc = subprocess.run(self.runner + ["prepare"], env=dict(self.env, AUDIT_CONTENT_DIR=str(old)),
+                              text=True, capture_output=True)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("fresh AUDIT_CONTENT_DIR", proc.stderr)
+        self.assertEqual(list(old.iterdir()), [old/"02-other-research"])
+
     def test_shared_mounts_and_own_writes(self):
         for name, folder in ROLE_WORK.items():
             with self.subTest(name=name):
+                skills = ("test ! -e /skills" if name.startswith("echo-") else
+                          "test -r /skills/audit-public-statistics/SKILL.md && test ! -w /skills")
                 self.ok(name, """
 test "$(cat /sources/source)" = public
 test "$(cat /brief/README.md)" = brief
 test -r /RULES.md
-test -r /skills/audit-public-statistics/SKILL.md
 test ! -w /sources/source
 test ! -w /RULES.md
 test ! -e /home/me
@@ -43,41 +70,59 @@ test ! -e /run/docker.sock
 test -z "${PRIVATE_TEST:-}"
 test -z "${BRAVE_API_KEY:-}"
 test ! -e /sys/class/net
+test ! -e /openai
+test ! -e /gemini
+test ! -e /pipeline
+test ! -e /.runtime
 python -c 'import socket; assert not any(n != "lo" for i,n in socket.if_nameindex())'
 echo ok > /work/example
-""")
+""" + skills)
                 self.assertEqual((self.content/folder/"example").read_text(), "ok\n")
+                (self.content/folder/"example").unlink()
 
     def test_separation(self):
         for role in ROLE_WORK:
-            if role not in ("main","reviewer"):
-                self.ok(role, """
+            with self.subTest(role=role):
+                if role in ("main", "reviewer"):
+                    self.ok(role, "\n".join(
+                        f'test "$(cat /{name}/secret)" = {TEAMS[name]}\ntest ! -w /{name}/secret'
+                        for name in ALIASES))
+                else:
+                    self.ok(role, """
 test ! -w /brief/README.md
 test ! -e /review
-test ! -e /openai
-test ! -e /gemini
-ln -sf /gemini/secret /work/link
-test ! -r /work/link
+for alias in alpha bravo charlie delta echo; do
+    test ! -e /"$alias"
+    ln -sf /"$alias"/secret /work/link
+    test ! -r /work/link
+done
 """)
-            else:
-                self.ok(role, """
-test -r /openai/secret
-test -r /gemini/secret
-test ! -w /openai/secret
-test ! -w /gemini/secret
+        self.ok("reviewer", "echo reviewed > /work/review.md")
+        self.ok("main", """
+test -w /brief/README.md
+test "$(cat /review/review.md)" = reviewed
+test ! -w /review/review.md
 """)
-        self.ok("main", "test -w /brief/README.md && test ! -w /review")
-        self.ok("reviewer","test ! -w /brief/README.md")
-        self.assertNotEqual(self.call("openai-researcher", "echo bad > /sources/source").returncode, 0)
-        self.assertNotEqual(self.call("gemini-research-assistant", "cat /openai/secret").returncode, 0)
+        self.ok("reviewer", "test ! -w /brief/README.md\ntest ! -e /review")
+        self.assertNotEqual(self.call("alpha-researcher", "echo bad > /sources/source").returncode, 0)
+        self.assertNotEqual(self.call("delta-research-assistant", "cat /bravo/secret").returncode, 0)
+
+    def test_assistants_share_only_their_own_workspace(self):
+        for name in ALIASES:
+            self.ok(name + "-researcher", f"echo {name} > /work/assignment")
+        for name in ALIASES:
+            self.ok(name + "-research-assistant", f'test "$(cat /work/assignment)" = {name}')
 
     def test_unknown_roles_actions_and_symlinks(self):
-        self.assertNotEqual(self.call("unrecognised", "true").returncode, 0)
+        for role in ("unrecognised", "openai-researcher", "gemini-research-assistant"):
+            self.assertNotEqual(self.call(role, "true").returncode, 0)
         self.assertNotEqual(self.call("main", "https://example.invalid", "fetch").returncode, 0)
         source = self.content / SOURCES
         source.rename(self.content / "saved")
-        source.symlink_to(self.content / TEAMS["gemini"])
-        self.assertNotEqual(self.call("openai-researcher", "true").returncode, 0)
+        source.symlink_to(self.content / TEAMS["bravo"])
+        self.assertNotEqual(self.call("alpha-researcher", "true").returncode, 0)
+        proc = subprocess.run(self.runner + ["prepare"], env=self.env, capture_output=True)
+        self.assertNotEqual(proc.returncode, 0)
 
 
 if __name__ == "__main__":

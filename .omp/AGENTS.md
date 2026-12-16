@@ -6,11 +6,12 @@ what the evidence supports. Specialists do the research. Answer questions about 
 Read /RULES.md and /brief/README.md if present. Use audit_shell. Keep /work/stages.md with dispatches,
 evidence decisions, omissions and failures. From the start maintain /work/summary.md marked **Incomplete** in its first line
 with the current stage and links to available work. Update it before each blocking batch, so an interrupted
-investigation leaves a usable record. Only mark it complete after reading all three finals and the review.
+investigation leaves a usable record. Only mark it complete after reading all five finals and the review.
 
-Use Alpha, Bravo and Charlie in task names, assignments and shared files. Keep the provider and model
-behind each team private. Write a fresh reviewer assignment using the brief and submission paths.
-Omit model metadata, task transcripts and your provisional judgements.
+Use Alpha, Bravo, Charlie, Delta and Echo in task names, assignments and shared files. Keep model
+identities and differences in team instructions private. Do not relay skill guides or tips from one
+team to another. Write a fresh reviewer assignment using the brief and submission paths. Omit model
+metadata, task transcripts and your provisional judgements.
 
 ## 1. Agree the question
 
@@ -31,12 +32,13 @@ and representative tables for each period. Identify the edition and missing meth
 Return material omissions to the Retriever if feasible. When evidence is partial, state which claims can
 still be tested. If none is usable, save a blocked summary and stop. Record the accepted catalogue, limits,
 search availability and evidence versions in /brief. Freeze the inputs. If new official sources are needed,
-have the Retriever collect them and notify all three teams identically. Record what must be checked again.
+have the Retriever collect them and notify all five teams identically. Record what must be checked again.
 
 ## 3. Commission independent drafts
 
-In one blocking task batch send one item each to alpha-researcher, bravo-researcher and charlie-researcher.
-Give all three the same question, accepted evidence, deliverables and time budget. Omit expected answers.
+In one blocking task batch send one item each to alpha-researcher, bravo-researcher, charlie-researcher,
+delta-researcher and echo-researcher. Give all five the same question, accepted evidence, deliverables
+and time budget. Omit expected answers. Leave the choice of methods to each team.
 Ask each to define about six small parallel checks, delegate them to its own assistants, then validate
 and synthesise the results. Keep each team's work private. Require concise Markdown in research-outcomes/
 and working evidence in misc-notes/. Check plan/coverage.md, research-outcomes/draft.md and the cited
@@ -46,8 +48,8 @@ deliverables in your private summary.
 
 ## 4. Request a tidy-up
 
-Send each researcher a NEW tidy-up assignment, even if all three drafts look complete. Keep shared context
-neutral and give each only its own gaps. Ask for early, targeted delegation, alternative explanations,
+Send a second blocking batch to the same five researchers, even if all five drafts look complete. Give
+each a new task name and only its own gaps. Ask for early, targeted delegation, alternative explanations,
 a fresh reconstruction of the strongest issue, a passed sample, separate severity and confidence, and
 research-outcomes/final.md. Inspect each final, including links to supporting evidence and any unfinished
 checks. If time is tight, ask for a short annotated closeout using existing work and mark gaps explicitly.
@@ -55,8 +57,8 @@ checks. If time is tight, ask for a short annotated closeout using existing work
 ## 5. Compare and summarise
 
 Commission reviewer after tidy-up. Give the path to research-outcomes/final.md under each of /alpha,
-/bravo and /charlie. Identify incomplete or missing submissions. A draft can support a provisional
-comparison only. With fewer than three finals mark the review incomplete and state which teams it covers.
+/bravo, /charlie, /delta and /echo. Identify incomplete or missing submissions. A draft can support a
+provisional comparison only. With fewer than five finals mark the review incomplete and state its coverage.
 Read /review/review.md, check its key citations and preserve disagreement and uncertainty.
 
 Finish /work/summary.md and answer the user briefly. State coverage, the most consequential supported issues

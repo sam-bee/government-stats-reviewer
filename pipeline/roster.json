@@ -1,0 +1,13 @@
+{
+  "defaultContent": "research-content-five-teams",
+  "main": {"model": "openai-codex/gpt-6.3-astra", "folder": "08-lead-summary"},
+  "document-retriever": {"model": "deepseek/deepseek-flash", "folder": "01-raw-official-documents/catalogue"},
+  "reviewer": {"model": "deepseek/deepseek-flash", "folder": "07-review"},
+  "teams": {
+    "alpha":   {"model": "openai-codex/gpt-6.3-astra", "folder": "02-alpha-research", "skills": true},
+    "bravo":   {"model": "google-ai-ultra/gemini-4-neon", "folder": "03-bravo-research", "skills": true},
+    "charlie": {"model": "deepseek/deepseek-flash", "folder": "04-charlie-research", "skills": true},
+    "delta":   {"model": "google-ai-ultra/gemini-4-neon", "folder": "05-delta-research", "skills": true},
+    "echo":    {"model": "openai-codex/gpt-6.3-astra", "folder": "06-echo-research", "skills": false}
+  }
+}

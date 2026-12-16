@@ -1,7 +1,7 @@
 # Public Data Research Harness
 
 Give the Lead a public statistics question. It commissions a source collection, checks the coverage,
-runs two independent research teams, sends each back to check its gaps and commissions a comparison.
+runs five research teams in separate workspaces, sends each back to check its gaps and commissions a comparison.
 The output is a set of testable claims for human review. No step publishes a finding.
 
 ## Setup
@@ -16,8 +16,8 @@ python3 -m venv .venv
 ./run
 ```
 
-Authenticate the three providers locally in OMP. OpenAI Codex serves the Lead and OpenAI team.
-Google AI Ultra serves the Gemini team. DeepSeek serves acquisition and review. The Retriever, researchers and their assistants can
+Authenticate OpenAI Codex, Google AI Ultra and DeepSeek locally in OMP. The Lead uses Astra.
+The Retriever and Reviewer use DeepSeek Flash. The Retriever, researchers and their assistants can
 search Brave using a local OMP credential or `BRAVE_API_KEY` in the ignored harness-root `.env`. No key ID
 is needed. Restrict that file to its owner. Only the Retriever can add official documents. Direct downloads
 work without a search key. Keep credentials out of prompts, reports, commits and commands.
@@ -26,9 +26,31 @@ Use **./run** for investigations. It starts OMP with an explicit extension and t
 workspace check and private role activity records under `.runtime/`. Bare OMP and custom overrides
 are outside this launch contract. Review upstream changes to OMP before updating.
 
+## Team assignments
+
+The extension, workspace and handoff checker share [the roster](pipeline/roster.json).
+Each researcher can delegate only to its own assistant. Both use the same model.
+
+| Team | Model | Instructions | Directory |
+|---|---|---|---|
+| Alpha | GPT-6.3 Astra | Standard with skills | `02-alpha-research/` |
+| Bravo | Gemini 4 Neon | Standard with skills | `03-bravo-research/` |
+| Charlie | DeepSeek Flash | Standard with skills | `04-charlie-research/` |
+| Delta | Gemini 4 Neon | Keep routine checks brief, with skills | `05-delta-research/` |
+| Echo | GPT-6.3 Astra | Standard without skills | `06-echo-research/` |
+
+Compare Alpha with Echo for skill access and Bravo with Delta for investigation depth. Echo has
+empty skill lists, no /skills mount and a check for unexpected skills before model requests.
+All teams share the brief, sources and research rules. Compare like-for-like coverage as well as
+findings. Assignment choices and model variation can affect a single run.
+
+Keep the roster and this operator guide out of shared evidence. The Reviewer sees team aliases.
+The Lead may see assignments in task metadata. Writing style and shared assumptions can still give
+clues to team identity. Record dependencies when interpreting agreement.
+
 ## Research record
 
-Use a dedicated content directory for each investigation. The default is `../research-content`.
+Use a dedicated content directory for each investigation. The default is `../research-content-five-teams`.
 Select an alternative with `AUDIT_CONTENT_DIR=/absolute/path ./run`. Start from a clean tree with
 no home directories, links, nested mounts, secrets or repositories inside the working directories.
 The launcher creates missing folders. Give the Lead a topic or prepare a brief in advance.
@@ -37,14 +59,15 @@ The launcher creates missing folders. Give the Lead a topic or prepare a brief i
 |---|---|---|
 | `00-research-brief/` | README.md, shared scope, assumptions and evidence changes | Lead |
 | `01-raw-official-documents/` | Original objects, fetches.jsonl, catalogue/index.md | Retriever |
-| `02-openai-research/`, `03-gemini-research/` | plan/coverage.md, tools, misc-notes, research-outcomes with draft.md and final.md | Each team |
-| `04-deepseek-review/` | review.md and independent calculations | Reviewer |
-| `05-lead-summary/` | stages.md and summary.md | Lead |
+| Team directories 02–06 above | plan/coverage.md, tools, misc-notes, research-outcomes with draft.md and final.md | Each team |
+| `07-review/` | review.md and independent calculations | Reviewer |
+| `08-lead-summary/` | stages.md and summary.md | Lead |
 
 The [Lead workflow](.omp/AGENTS.md), [shared rules](RULES.md), [profiles](.omp/agents/) and
 [skills](.omp/skills/) explain the assignments. A batch allows six concurrent tasks per delegating
-session. Two researchers can each send work to their own assistant. They can use smaller batches when
-appropriate. Each specialist has to return its results before the caller continues.
+session. The Lead commissions all five researchers in one batch for drafts and another for follow-up.
+Each researcher can send up to six concurrent assignments to its assistant. Use smaller batches where
+appropriate. Each specialist returns its results before the caller continues.
 
 ### Reading a team's work
 
@@ -67,21 +90,32 @@ python3 -I pipeline/check_run.py
 ```
 
 This checks the latest local trace and the default content directory. Use `--events PATH --content DIR`
-to select an earlier trace and its matching tree. It reports missing stages, stale or absent deliverables,
-blocked events and filing mistakes. It cannot certify that the claims are true. Read the reports before
+to select a specific trace and its matching tree.
+The five-team check requires two starts per researcher, retrieval, review and 21 handoff files.
+It reports missing stages, stale or absent deliverables, blocked events and filing mistakes.
+Starts cannot establish that an assignment finished or a claim is valid. Read the reports before
 relying on them. For a new investigation select a fresh content directory to keep previous evidence separate.
+
+### Token counts
+
+The private trace records OMP's token counters for each assistant response with the role, task ID,
+parent, provider and model. The checker prints totals by team including its assistants, plus separate
+figures for the Lead, Retriever and Reviewer. Cache reads and writes count towards the reported total.
+Reasoning tokens are part of output. Actual billing depends on the provider.
+Responses with missing counters are excluded and flagged. Older traces without usage events have no
+token table. The trace stays under the ignored `.runtime/` directory and does not contain message text.
 
 ## Access and limitations
 
-The [extension](.omp/extensions/audit.ts) accepts the role from OMP. It checks role, provider, tools and
+The [extension](.omp/extensions/audit.ts) accepts the role from OMP. It checks role, provider, model, tools and
 delegation. [Workspace policy](pipeline/workspace.py) runs each command in fresh Linux namespaces with
-no external network, host home, credentials, Git history or other team's directory. Inputs and shared
-skills are mounted read-only. Researchers share files with their own assistants. The Reviewer and Lead
-can read both teams. Direct peer and cross-instance messaging are disabled.
+no external network, host home, credentials or Git history. Researchers share files only with their
+own assistants. They have read-only access to the brief, sources and any permitted skills.
+The Reviewer and Lead can read all five teams. Direct peer and cross-instance messaging are disabled.
 Brave queries leave the machine through OMP. Query only public terms. The rules on what agents may send
 are instructions. The offline shell cannot prevent disclosure through an authorised search tool. Check the local event log
 against the reports before relying on model attribution. This isolates files. Teams can still share statistical
-assumptions. The Lead can see both teams, so neutral dispatches and shared-input records still matter.
+assumptions. Neutral dispatches and shared-input records still matter.
 
 The [Retriever](pipeline/audit_fetch.py) validates public HTTPS destinations, follows only approved UK
 official hosts, limits each file to 180 MiB and preserves the original bytes and SHA-256 receipts.

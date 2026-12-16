@@ -26,6 +26,7 @@ task:
   peerMessaging: false
   crossInstance: false
   perCallModel: "off"
+  enableEffort: false
   disabledAgents: [scout, security-reviewer, sonic, task]
 contextFiles:
   extra: [RULES.md]

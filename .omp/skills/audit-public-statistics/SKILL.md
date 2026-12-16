@@ -5,6 +5,17 @@ description: Plan, reproduce, validate or review published statistical claims. U
 
 # Audit public statistics
 
+## Optional research methods
+
+Skip all guides below if none fits. Open a useful one with `cat /skills/<name>/SKILL.md` in `audit_shell`.
+
+- `reconstruct-rates` — a rate conflicts with its inputs or one is unknown.
+- `detect-mixed-periods` — values may belong to another period you can check.
+- `trace-discrepancies` — linked totals or equations disagree.
+- `test-population-rules` — exclusions, identifiers or weights could explain a gap.
+- `audit-revisions` — editions overlap on the same measure and period.
+- `check-narrative-claims` — tables can test a statement or chart.
+
 ## Specify the check
 
 Maintain a coverage ledger for the team. Give each claim a stable ID. List the edition, table or passage, period, population, proposed test, owner, status and evidence path. Include unavailable inputs and untested areas. Mark exploratory checks added after seeing results.
