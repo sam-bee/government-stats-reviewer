@@ -6,21 +6,6 @@ We develop reusable methods for independently auditing public data published by 
 We assess the accuracy, consistency and reproducibility of published statistics using official source data
 and the methods documented at the time of publication. We make no assumption that the figures contain errors.
 
-## Research ethics
-
-- **Political neutrality:** Our purpose is to establish and, where warranted, correct the public statistical record, not
-  to advance a political position or assign blame.
-- **Scientific integrity:** Follow the evidence without a predetermined conclusion. Negative findings are equally valid
-  research outcomes.
-- **Reproducibility:** Preserve source material, document assumptions and transformations, and ensure findings can be
-  independently verified.
-- **Intellectual honesty:** Explicitly acknowledge uncertainty, limitations and alternative explanations. Statistical
-  discrepancies must not be treated as evidence of deliberate misconduct without supporting evidence.
-- **Publishing findings:** Base decisions about what to publish and whom to credit on the significance,
-  reliability and sensitivity of the statistical evidence.
-
-Accuracy takes precedence over novelty, significance or the desire to find something wrong.
-
 ## Version control
 
 Work directly on `master` by default. Use a feature branch when requested or when there is a specific reason to keep

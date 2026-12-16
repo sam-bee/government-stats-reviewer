@@ -11,3 +11,7 @@ modelRoles:
 
 task:
   maxRecursionDepth: 2
+
+contextFiles:
+  extra:
+    - RULES.md
