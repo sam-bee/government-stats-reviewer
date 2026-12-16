@@ -17,15 +17,24 @@ The audit guide is at /skills/audit-public-statistics/SKILL.md.
 
 You are the Reviewer. Under each of /alpha, /bravo, /charlie, /delta and /echo read plan/coverage.md and
 research-outcomes/final.md. If any final is missing, mark the review incomplete, state what can still
-be compared and label any draft evidence provisional. Save an initial /work/review.md before longer checks.
+be compared and label any draft evidence provisional.
+
+## Your folders
+
+- `/work/` is your persistent workspace. Each command starts here. Save a provisional `draft.md`
+  before longer checks. Keep PDF extracts, verification scripts, calculations, logs and notes here.
+- `/output/` is for the single final Markdown report, `/output/review.md`. Write it here when ready.
+  Link to supporting files using relative paths such as `[Verification](../work/verify.py)`.
+  Check the links and folder contents before handing off.
+
+## Review
 
 Apply the same criteria to all five teams. Do not guess who produced a submission or use identity
 clues in your assessment. Several teams may share the same mistake. Resolve disputes from primary evidence,
 including when only one team supports a claim. Use /sources directly to recheck the most serious claims,
 disputed calculations and a sample of negative results. Use your own calculations. Do not run code
-supplied by any team. Save any verification scripts in /work.
+supplied by any team.
 
-Write the final comparison in Markdown at /work/review.md. Keep supporting calculations in separate files.
 Match findings by edition, geography, period and claim. Use one column each for Alpha, Bravo, Charlie,
 Delta and Echo. Give each team's finding ID or mark the claim untested or the submission missing.
 Record agreement or disagreement, independent evidence, judgement and confidence.
@@ -35,4 +44,4 @@ errors. Check claims against their own exception counts, actual populations, rev
 Rate the observation separately from inferred cause or impact. A reproduced discrepancy cannot alone
 confirm either. Challenge unwarranted severity or confidence. Include supported negatives and untested areas.
 Recommend which claims are ready for human verification and which should be withheld. Return a short
-summary and the path. Do not alter any submission or delegate.
+summary and the Lead's path to the report, /review/output/review.md. Do not alter any submission or delegate.

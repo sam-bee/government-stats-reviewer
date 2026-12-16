@@ -44,7 +44,7 @@ skill files, see /skills/audit-public-statistics/SKILL.md for an index of option
 
 All paths below are inside audit_shell. /RULES.md and any mounted /skills are read-only.
 /tmp disappears after each call.
-A command starts in /work and has about two minutes. Keep persistent work there. Use Python scripts saved by
+A command starts in /work and has about two minutes. Keep working files there. Use Python scripts saved by
 heredoc for long checks. Python has pandas, openpyxl, xlrd, python_calamine, pypdf, bs4, lxml and numpy.
 Limit terminal output to relevant excerpts. Prefer reproducible scripts to long manual transcriptions.
 
@@ -53,10 +53,11 @@ Limit terminal output to relevant excerpts. Prefer reproducible scripts to long 
 | Lead | /work for summary and log, /brief for common inputs | /alpha, /bravo, /charlie, /delta, /echo, /review |
 | Document Retriever | /work for catalogue, fetch_official for original downloads | /sources |
 | Researchers and their assistants | /work for their team only | Their team's existing work |
-| Reviewer | /work for the comparison | /alpha, /bravo, /charlie, /delta, /echo |
+| Reviewer | /work for drafts and checks, /output for review.md only | /alpha, /bravo, /charlie, /delta, /echo |
 
 All roles read /brief and /sources. /sources/catalogue is the Retriever's /work. A team's /work appears as
-/alpha, /bravo, /charlie, /delta or /echo to the Lead and Reviewer. The Lead sees the review at /review.
+/alpha, /bravo, /charlie, /delta or /echo to the Lead and Reviewer. The Lead reads the final review at
+/review/output/review.md and supporting files under /review/work/.
 In reports use paths relative to your team root, plus /sources paths and receipt hashes. Keep distinct outputs
 per task. Each team owns its ledger and final report. No agent should change the harness or run Git operations.
 

@@ -20,7 +20,7 @@ class Handoffs(unittest.TestCase):
         self.roles = ["main", "document-retriever", *researchers, *researchers, "reviewer"]
         self.write_trace()
         files = ["00-research-brief/README.md", "01-raw-official-documents/catalogue/index.md",
-                 "01-raw-official-documents/fetches.jsonl", "07-review/review.md",
+                 "01-raw-official-documents/fetches.jsonl", "07-review/output/review.md",
                  "08-lead-summary/stages.md", "08-lead-summary/summary.md"]
         for i, name in enumerate(self.names, 2):
             for item in ("plan/coverage.md", "research-outcomes/draft.md", "research-outcomes/final.md"):
@@ -54,12 +54,28 @@ class Handoffs(unittest.TestCase):
     def test_interruption(self):
         self.roles.remove("reviewer")
         self.write_trace()
-        (self.root / "07-review/review.md").unlink()
+        (self.root / "07-review/output/review.md").unlink()
         self.summary.write_text("# Incomplete")
         issues = list(check(self.root, self.trace))
         self.assertEqual(len(issues), 3)
         for expected in ("reviewer", "review.md", "incomplete"):
             self.assertTrue(any(expected in row for row in issues))
+
+    def test_review_work_and_output(self):
+        review = self.root / "07-review"
+        work = review / "work"
+        work.mkdir()
+        (work / "draft.md").write_text("Provisional")
+        (work / "verify.txt").write_text("Calculations")
+        self.assertEqual(list(check(self.root, self.trace)), [])
+        extra = review / "output/verify.txt"
+        extra.write_text("Misplaced")
+        self.assertIn("Unexpected 07-review/output/verify.txt", next(check(self.root, self.trace)))
+        extra.unlink()
+        (review / "output/review.md").rename(work / "review.md")
+        self.assertEqual(list(check(self.root, self.trace)), ["Missing 07-review/output/review.md"])
+        (review / "output/review.md").symlink_to(work / "review.md")
+        self.assertEqual(list(check(self.root, self.trace)), ["Unexpected link 07-review/output/review.md"])
 
     def test_all_five_second_passes_required(self):
         for name in self.names:

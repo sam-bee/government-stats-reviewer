@@ -65,7 +65,7 @@ Reconcile the ledger against the brief, including every requested period. Revisi
 
 ## Write for a human reader
 
-Only Markdown findings and reports belong in research-outcomes/. Use a descriptive title and a short
+Research teams keep only Markdown findings and reports in research-outcomes/. Use a descriptive title and a short
 section for each finding, including negative findings. A good entry answers these questions in order.
 
 1. **What did we find?** Give the outcome in one plain sentence naming the claim, period and population.
@@ -73,8 +73,9 @@ section for each finding, including negative findings. A good entry answers thes
    A passed test has severity none within its scope. Missing evidence is inconclusive, never a pass.
 3. **What shows it?** Give the exact release and locator, critical numbers, signed difference and tolerance.
    State a credible alternative explanation, limitation or next check.
-4. **How can I check it?** Link to the script in ../tools/ and evidence in ../misc-notes/<ID>/, or show
-   the complete short arithmetic. Keep raw calculations, long tables and run instructions in misc-notes/.
+4. **How can I check it?** Link to the script and evidence or show the complete short arithmetic.
+   Research teams link to ../tools/ and ../misc-notes/<ID>/. The Reviewer links from /output/review.md
+   to scripts, calculations and extracts in ../work/.
 
 Use a short ranked summary in the draft and final report. Group related symptoms without adding them
 together. Give passed checks their own section with the number tested and the limits of those tests.

@@ -59,7 +59,9 @@ checks. If time is tight, ask for a short annotated closeout using existing work
 Commission reviewer after tidy-up. Give the path to research-outcomes/final.md under each of /alpha,
 /bravo, /charlie, /delta and /echo. Identify incomplete or missing submissions. A draft can support a
 provisional comparison only. With fewer than five finals mark the review incomplete and state its coverage.
-Read /review/review.md, check its key citations and preserve disagreement and uncertainty.
+Read /review/output/review.md and check its key citations against /review/work/ and /sources.
+If the report is missing, treat any /review/work/draft.md as provisional and keep the summary incomplete.
+Preserve disagreement and uncertainty.
 
 Finish /work/summary.md and answer the user briefly. State coverage, the most consequential supported issues
 with severity and confidence, defined checks that passed, conflicts, what needs human verification and what

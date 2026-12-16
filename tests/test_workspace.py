@@ -34,8 +34,9 @@ class Boundaries(unittest.TestCase):
     def test_layout(self):
         expected = {name: f"{i:02}-{name}-research" for i, name in enumerate(ALIASES, 2)}
         self.assertEqual(TEAMS, expected)
-        roles = {"main": "08-lead-summary", "reviewer": "07-review",
+        roles = {"main": "08-lead-summary", "reviewer": "07-review/work",
                  "document-retriever": "01-raw-official-documents/catalogue"}
+        self.assertTrue((self.content/"07-review/output").is_dir())
         for alias, folder in expected.items():
             for child in ("plan", "tools", "misc-notes", "research-outcomes"):
                 self.assertTrue((self.content/folder/child).is_dir())
@@ -58,7 +59,8 @@ class Boundaries(unittest.TestCase):
         for name, folder in ROLE_WORK.items():
             with self.subTest(name=name):
                 skills = ("test ! -e /skills" if name.startswith("echo-") else
-                          "test -r /skills/audit-public-statistics/SKILL.md && test ! -w /skills")
+                          "test -r /skills/audit-public-statistics/SKILL.md\ntest ! -w /skills")
+                output = "test -w /output" if name == "reviewer" else "test ! -e /output"
                 self.ok(name, """
 test "$(cat /sources/source)" = public
 test "$(cat /brief/README.md)" = brief
@@ -76,7 +78,7 @@ test ! -e /pipeline
 test ! -e /.runtime
 python -c 'import socket; assert not any(n != "lo" for i,n in socket.if_nameindex())'
 echo ok > /work/example
-""" + skills)
+""" + skills + "\n" + output)
                 self.assertEqual((self.content/folder/"example").read_text(), "ok\n")
                 (self.content/folder/"example").unlink()
 
@@ -97,11 +99,18 @@ for alias in alpha bravo charlie delta echo; do
     test ! -r /work/link
 done
 """)
-        self.ok("reviewer", "echo reviewed > /work/review.md")
+        self.ok("reviewer", """
+echo checked > verify.txt
+echo '[Evidence](../work/verify.txt)' > /output/review.md
+test "$(cat /output/../work/verify.txt)" = checked
+""")
+        self.assertEqual((self.content/"07-review/work/verify.txt").read_text(), "checked\n")
         self.ok("main", """
 test -w /brief/README.md
-test "$(cat /review/review.md)" = reviewed
-test ! -w /review/review.md
+test "$(cat /review/output/review.md)" = '[Evidence](../work/verify.txt)'
+test "$(cat /review/output/../work/verify.txt)" = checked
+test ! -w /review/output/review.md
+test ! -w /review/work/verify.txt
 """)
         self.ok("reviewer", "test ! -w /brief/README.md\ntest ! -e /review")
         self.assertNotEqual(self.call("alpha-researcher", "echo bad > /sources/source").returncode, 0)
@@ -112,6 +121,12 @@ test ! -w /review/review.md
             self.ok(name + "-researcher", f"echo {name} > /work/assignment")
         for name in ALIASES:
             self.ok(name + "-research-assistant", f'test "$(cat /work/assignment)" = {name}')
+
+    def test_reviewer_cannot_bind_linked_output(self):
+        output = self.content/"07-review/output"
+        output.rmdir()
+        output.symlink_to(self.content/"07-review/work")
+        self.assertNotEqual(self.call("reviewer", "true").returncode, 0)
 
     def test_unknown_roles_actions_and_symlinks(self):
         for role in ("unrecognised", "openai-researcher", "gemini-research-assistant"):

@@ -60,7 +60,8 @@ The launcher creates missing folders. Give the Lead a topic or prepare a brief i
 | `00-research-brief/` | README.md, shared scope, assumptions and evidence changes | Lead |
 | `01-raw-official-documents/` | Original objects, fetches.jsonl, catalogue/index.md | Retriever |
 | Team directories 02–06 above | plan/coverage.md, tools, misc-notes, research-outcomes with draft.md and final.md | Each team |
-| `07-review/` | review.md and independent calculations | Reviewer |
+| `07-review/work/` | Draft, source extracts, verification scripts, calculations and logs | Reviewer |
+| `07-review/output/` | Final Markdown comparison, `review.md` only | Reviewer |
 | `08-lead-summary/` | stages.md and summary.md | Lead |
 
 The [Lead workflow](.omp/AGENTS.md), [shared rules](RULES.md), [profiles](.omp/agents/) and
@@ -75,6 +76,9 @@ Start with `research-outcomes/final.md`. This folder is exclusively for short hu
 findings, including passed checks, the draft and final report. Look in `misc-notes/` for evidence tables,
 logs, extracts and other machine outputs, `tools/` for scripts and `plan/coverage.md` for the coverage index.
 These are filing instructions. The checker flags misplaced files and leaves original evidence intact.
+
+The Reviewer starts in `/work` and writes the final report to `/output/review.md`. The Lead reads
+both directories under `/review`. Links from the report to `../work/` also work on disk.
 
 ### Timed investigations
 

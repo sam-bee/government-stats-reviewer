@@ -11,11 +11,11 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 ROSTER = json.loads((ROOT / "pipeline/roster.json").read_text())
 TEAMS = {name: team["folder"] for name, team in ROSTER["teams"].items()}
+REVIEW = ROSTER["reviewer"]["folder"]
 TOKEN_FIELDS = ("input", "cacheRead", "cacheWrite", "output", "totalTokens")
 
 
 def artefacts():
-    review = ROSTER["reviewer"]["folder"]
     summary = ROSTER["main"]["folder"]
     yield "00-research-brief/README.md"
     yield ROSTER["document-retriever"]["folder"] + "/index.md"
@@ -23,7 +23,7 @@ def artefacts():
     for folder in TEAMS.values():
         for name in ("plan/coverage.md", "research-outcomes/draft.md", "research-outcomes/final.md"):
             yield f"{folder}/{name}"
-    yield f"{review}/review.md"
+    yield f"{REVIEW}/output/review.md"
     yield f"{summary}/stages.md"
     yield f"{summary}/summary.md"
 
@@ -102,6 +102,11 @@ def check(content, trace, *, usage_rows=None):
             with path.open("rb") as handle:
                 if b"incomplete" in handle.readline(256).lower():
                     yield "Lead summary marked incomplete"
+    output = content / REVIEW / "output"
+    if output.resolve() == output and output.is_dir():
+        for entry in output.iterdir():
+            if entry.name != "review.md":
+                yield f"Unexpected {REVIEW}/output/{entry.name}. Keep working files in {REVIEW}/work/"
     for folder in TEAMS.values():
         outcomes = content / folder / "research-outcomes"
         if outcomes.resolve() == outcomes and outcomes.is_dir():

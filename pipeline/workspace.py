@@ -10,10 +10,11 @@ CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or ROOT.parent / ROSTER["defa
 BRIEF = "00-research-brief"
 SOURCES = "01-raw-official-documents"
 REVIEW = ROSTER["reviewer"]["folder"]
+REVIEW_OUTPUT = f"{REVIEW}/output"
 SUMMARY = ROSTER["main"]["folder"]
 TEAMS = {name: team["folder"] for name, team in ROSTER["teams"].items()}
 RETRIEVER = "document-retriever"
-ROLE_WORK = {role: ROSTER[role]["folder"] for role in ("main", RETRIEVER, "reviewer")}
+ROLE_WORK = {"main": SUMMARY, RETRIEVER: ROSTER[RETRIEVER]["folder"], "reviewer": f"{REVIEW}/work"}
 SKILL_ROLES = set(ROLE_WORK)
 for name, team in ROSTER["teams"].items():
     for suffix in ("researcher", "research-assistant"):
@@ -34,7 +35,7 @@ def prepare():
     """Create the standard project layout without replacing existing work."""
     if any(path.name not in TEAMS.values() for path in CONTENT.glob("??-*-research")):
         raise ValueError("Different team folders found. Choose a fresh AUDIT_CONTENT_DIR.")
-    folders = [BRIEF, SOURCES, *dict.fromkeys(ROLE_WORK.values())]
+    folders = [BRIEF, SOURCES, REVIEW_OUTPUT, *dict.fromkeys(ROLE_WORK.values())]
     for team in TEAMS.values():
         folders.extend(f"{team}/{child}" for child in ("plan", "tools", "misc-notes", "research-outcomes"))
     for item in folders:
@@ -65,6 +66,8 @@ def sandbox(role, command):
     if role in ("main", "reviewer"):
         for name, folder in TEAMS.items():
             args += ["--ro-bind", directory(folder), "/" + name]
+    if role == "reviewer":
+        args += ["--bind", directory(REVIEW_OUTPUT), "/output"]
     if role == "main":
         args += ["--ro-bind", directory(REVIEW), "/review"]
     for key, value in {

@@ -34,6 +34,8 @@ const teams = {alpha:astra, bravo:neon, charlie:flash, delta:neon, echo:astra};
 const lead = readFileSync(".omp/AGENTS.md", "utf8");
 const rules = readFileSync("RULES.md", "utf8");
 const reviewer = readFileSync(".omp/agents/reviewer.md", "utf8");
+assert.ok(reviewer.includes("/output/review.md"));
+assert.ok(lead.includes("/review/output/review.md"));
 const visible = text => text.replace(/^model: .*$/gm, "");
 const identities = /openai|gemini|google-ai-ultra|deepseek|gpt-6|astra|neon/i;
 assert.doesNotMatch(lead + rules + visible(reviewer), identities);
