@@ -23,10 +23,17 @@ searches, downloads and reports. Work within your role. Leave original bytes int
 third parties on the user's behalf.
 
 Researchers and assistants may use their own team files, shared sources, brief, rules and skills. Never request,
-read or relay the other team's work. Only the Lead and Reviewer compare submissions. Record shared sources,
+read or relay another team's work. Only the Lead and Reviewer compare submissions. Record shared sources,
 code, prior knowledge and changes to the brief when assessing independence. Team agreement is not verification.
 Retain failed attempts, exclusions, revisions and negative results. A negative finding requires a completed,
 defined test. Missing evidence or a failed reproduction is inconclusive.
+
+## Team identities
+
+Use Alpha, Bravo and Charlie as team names. Keep the identity of the model and provider behind each
+team out of the shared brief, assignments, filenames, scripts, notes, reports and handoffs. Use neutral
+check IDs. Before handing off, check for identifying signatures or copied task metadata. Preserve original
+sources, citations and the details needed to reproduce the work.
 
 ## Optional research methods
 
@@ -49,13 +56,13 @@ Limit terminal output to relevant excerpts. Prefer reproducible scripts to long 
 
 | Role | Writable | Additional read access |
 |---|---|---|
-| Lead | /work for summary and log, /brief for common inputs | /openai, /gemini, /review |
+| Lead | /work for summary and log, /brief for common inputs | /alpha, /bravo, /charlie, /review |
 | Document Retriever | /work for catalogue, fetch_official for original downloads | /sources |
 | Researchers and their assistants | /work for their team only | Their team's existing work |
-| Reviewer | /work for the comparison | /openai and /gemini |
+| Reviewer | /work for the comparison | /alpha, /bravo, /charlie |
 
 All roles read /brief and /sources. /sources/catalogue is the Retriever's /work. A team's /work appears as
-/openai or /gemini to the Lead and Reviewer. The Reviewer's /work appears as /review to the Lead.
+/alpha, /bravo or /charlie to the Lead and Reviewer. The Reviewer's /work appears as /review to the Lead.
 In reports use paths relative to your team root, plus /sources paths and receipt hashes. Keep distinct outputs
 per task. Each team owns its ledger and final report. No agent should change the harness or run Git operations.
 
