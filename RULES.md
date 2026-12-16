@@ -28,6 +28,18 @@ code, prior knowledge and changes to the brief when assessing independence. Team
 Retain failed attempts, exclusions, revisions and negative results. A negative finding requires a completed,
 defined test. Missing evidence or a failed reproduction is inconclusive.
 
+## Optional research methods
+
+Organise checks around the research question. Devise or adapt methods freely.
+Skip all guides below if none fits. Open a useful one with `cat /skills/<name>/SKILL.md` in `audit_shell`.
+
+- `reconstruct-rates` — a rate conflicts with its inputs or one is unknown.
+- `detect-mixed-periods` — values may belong to another period you can check.
+- `trace-discrepancies` — linked totals or equations disagree.
+- `test-population-rules` — exclusions, identifiers or weights could explain a gap.
+- `audit-revisions` — editions overlap on the same measure and period.
+- `check-narrative-claims` — tables can test a statement or chart.
+
 ## File contract
 
 All paths below are inside audit_shell. /RULES.md and /skills are read-only. /tmp disappears after each call.
