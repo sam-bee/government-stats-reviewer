@@ -26,6 +26,25 @@ Use **./run** for investigations. It starts OMP with an explicit extension and t
 workspace check and private role activity records under `.runtime/`. Bare OMP and custom overrides
 are outside this launch contract. Review upstream changes to OMP before updating.
 
+### Interactive publication pages
+
+The Document Retriever automatically loads the [Playwright skill](.omp/skills/playwright-cli/SKILL.md).
+When a link depends on JavaScript, `playwright_official` returns a page snapshot and can replay up to
+four named controls in a fresh session. The Retriever then saves the original with `fetch_official`.
+The browser never writes to the evidence collection.
+
+This adapts the [Playwright CLI skills workflow](https://playwright.dev/agent-cli/skills) to the harness.
+It uses the Playwright engine bundled with `@playwright/cli` at `/usr/local/bin/playwright-cli`
+(tested with 0.1.25), Node 22 and Chrome at `/opt/google/chrome/chrome`. On a new workstation use
+`npm install -g @playwright/cli@0.1.25` with the system npm prefix `/usr/local`. If unavailable,
+the Retriever can still search, inspect saved HTML and fetch official files.
+
+The browser and driver run in their own Bubblewrap namespace without direct network access, user
+profiles or project files. The [broker](pipeline/audit_playwright.py) makes anonymous GET requests
+using the same official host and public address checks as the fetcher, including for redirects and
+page resources. Each call allows 75 seconds, 64 requests, 4 MiB per resource and 24 MiB in total.
+Pages requiring external services, authentication or form submissions may render incompletely.
+
 ## Team assignments
 
 The extension, workspace and handoff checker share [the roster](pipeline/roster.json).

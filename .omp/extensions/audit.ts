@@ -34,7 +34,7 @@ function allowed(ctx) {
   const tools = ["audit_shell"];
   if (children.has(name)) tools.push("task", "wait");
   if (name !== "main" && name !== "reviewer") tools.push("web_search");
-  if (name === "document-retriever") tools.push("fetch_official");
+  if (name === "document-retriever") tools.push("fetch_official", "playwright_official");
   return tools;
 }
 
@@ -77,8 +77,8 @@ function invoke(ctx, tool, value, signal) {
   if (denial) throw new Error(denial);
   const env = { PATH: "/usr/bin:/bin", LANG: "C.UTF-8" };
   if (process.env.AUDIT_CONTENT_DIR) env.AUDIT_CONTENT_DIR = process.env.AUDIT_CONTENT_DIR;
-  const args = ["-I", join(ctx.cwd, "pipeline/workspace.py"), role(ctx),
-    tool === "fetch_official" ? "fetch" : "shell", value];
+  const action = {audit_shell:"shell", fetch_official:"fetch", playwright_official:"playwright"}[tool];
+  const args = ["-I", join(ctx.cwd, "pipeline/workspace.py"), role(ctx), action, value];
   return new Promise(resolve => {
     execFile("/usr/bin/python3", args, {env, signal, timeout: 125000, maxBuffer: 1024 * 1024,
       killSignal: "SIGKILL", encoding: "utf8"}, (err, stdout, stderr) => {
@@ -105,6 +105,14 @@ export default function audit(pi) {
     description: "Retriever only. Download one public UK government HTTPS URL to /sources. Returns a JSON receipt with path relative to /sources. Handles HTML pages, data and document files.",
     parameters: z.object({url: z.string()}),
     execute: (_id, args, signal, _update, ctx) => invoke(ctx, "fetch_official", args.url, signal),
+  });
+  pi.registerTool({
+    name: "playwright_official", label: "Inspect official page", loadMode: "essential", hidden: true,
+    description: "Retriever only. Render a public official HTTPS page in a fresh Playwright browser. Omit steps for a snapshot. Replay up to four steps using exact button or tab names, or a dropdown name and option label. Use fetch_official to preserve originals.",
+    parameters: z.object({url: z.string(), steps: z.array(z.object({
+      name: z.string(), option: z.string().optional(),
+    })).optional()}),
+    execute: (_id, args, signal, _update, ctx) => invoke(ctx, "playwright_official", JSON.stringify(args), signal),
   });
   pi.on("session_start", async (_event, ctx) => {
     const names = allowed(ctx);

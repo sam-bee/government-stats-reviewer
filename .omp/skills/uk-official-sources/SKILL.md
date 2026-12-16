@@ -15,6 +15,7 @@ Use the configured Brave search tool with public terms only. Start with the topi
 then repeat with the exact series title and terms such as "underlying data", "technical notes", "revisions"
 or "correction". Search neighbouring years if the title changed. If search is unavailable, use official
 indexes directly. A search snippet is a lead. Verify each item on the publisher's site.
+If the publication page builds its links dynamically, use the Playwright skill to inspect it.
 
 - [GOV.UK research and statistics](https://www.gov.uk/search/research-and-statistics) covers departmental
   releases. Follow collection pages to annual editions, attachments and specialist publication services.
@@ -40,8 +41,8 @@ Record missing originals explicitly when only later versions survive.
 
 Preserve the exact public response bytes in the assigned source directory. Use a fresh temporary path, check
 the final URL, HTTP status, file signature and structure, then calculate SHA-256 and byte size before filing.
-A successful HTTP response may contain a login page or error. Never run downloaded scripts or spreadsheet
-macros. Preserve a workbook or archive intact. Perform any conversions on copies outside the source collection.
+A successful HTTP response may contain a login page or error. Never execute scripts or macros from
+saved evidence. Preserve a workbook or archive intact. Perform any conversions on copies outside the source collection.
 
 Record publisher, title, reference period, geography, edition, release and update dates, landing page, requested
 and final download URLs, UTC retrieval time, relative file path, byte count and SHA-256 in the agreed manifest.

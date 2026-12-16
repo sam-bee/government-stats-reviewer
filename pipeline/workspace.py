@@ -62,7 +62,13 @@ def sandbox(role, command):
         "--bind", directory(ROLE_WORK[role]), "/work",
     ]
     if role in SKILL_ROLES:
-        args += ["--ro-bind", str(ROOT / ".omp/skills"), "/skills"]
+        args += ["--tmpfs", "/skills"]
+        for skill in sorted((ROOT / ".omp/skills").iterdir()):
+            if skill.name == "playwright-cli" and role != RETRIEVER:
+                continue
+            if skill.is_dir() and not skill.is_symlink():
+                args += ["--ro-bind", str(skill), "/skills/" + skill.name]
+        args += ["--remount-ro", "/skills"]
     if role in ("main", "reviewer"):
         for name, folder in TEAMS.items():
             args += ["--ro-bind", directory(folder), "/" + name]
@@ -95,6 +101,8 @@ def main():
     elif role == RETRIEVER and action == "fetch":
         os.chdir(directory(SOURCES))
         args = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/audit_fetch.py"), value]
+    elif role == RETRIEVER and action == "playwright":
+        args = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/audit_playwright.py"), value]
     else:
         raise ValueError("Action unavailable to this role")
     os.execve(args[0], args, {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})

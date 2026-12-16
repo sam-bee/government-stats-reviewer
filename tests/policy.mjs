@@ -14,7 +14,7 @@ const code = readFileSync(".omp/extensions/audit.ts", "utf8");
 const {default: install} = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
 const hooks = {}, tools = {};
 const pi = {
-  zod: {object: x => x, string: () => "string"},
+  zod: {object: x => x, string: () => ({optional: () => "string"}), array: x => ({optional: () => [x]})},
   on: (key, fn) => hooks[key] = fn,
   registerTool: t => tools[t.name] = t,
   getActiveTools: () => ["bash", "read", "task", "eval", "wait", "web_search", ...Object.keys(tools)],
@@ -95,11 +95,16 @@ for (const [name, model] of Object.entries(roles)) {
     assert.equal(listed.includes("task"), name.endsWith("researcher"));
     assert.equal(listed.includes("web_search"), canSearch);
     assert.equal(listed.includes("fetch_official"), name === "document-retriever");
+    assert.equal(listed.includes("playwright_official"), name === "document-retriever");
+    for (const key of ["skills", "autoloadSkills"]) {
+      const list = profile.match(new RegExp("^"+key+": (.+)$", "m"))[1];
+      assert.equal(list.includes("playwright-cli"), name === "document-retriever");
+    }
   }
   for (const toolName of pi.getActiveTools()) {
     const allowed = toolName==="audit_shell" ||
       (canSearch && toolName === "web_search") ||
-      (name === "document-retriever" && toolName === "fetch_official") ||
+      (name === "document-retriever" && ["fetch_official","playwright_official"].includes(toolName)) ||
       ((name === "main" || name.endsWith("researcher")) && ["task","wait"].includes(toolName));
     assert.equal(pi.enabled.includes(toolName), allowed);
     assert.equal(!hooks.tool_call({toolName},ctx)?.block, allowed);
@@ -122,6 +127,12 @@ for (const [name, model] of Object.entries(roles)) {
   const result = await tools.audit_shell.execute("test",{command:"cat /RULES.md"},undefined,undefined,ctx);
   assert.equal(result.isError,false,result.content[0].text);
   assert.match(result.content[0].text,/Political neutrality/);
+  const inspect = () => tools.playwright_official.execute("test", {url:"https://example.invalid/"}, undefined, undefined, ctx);
+  if (name === "document-retriever") {
+    const refused = await inspect();
+    assert.ok(refused.isError);
+    assert.match(refused.content[0].text, /not an approved official hostname/);
+  } else assert.throws(inspect, /unavailable/);
   assert.equal(hooks.before_provider_request({},ctx),undefined);
   const usage = {input:12, cacheRead:20, cacheWrite:0, output:8, totalTokens:40, reasoningTokens:3};
   const message = {role:"assistant", usage:{...usage, ignored:"private"}, content:"private"};

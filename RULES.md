@@ -51,7 +51,7 @@ Limit terminal output to relevant excerpts. Prefer reproducible scripts to long 
 | Role | Writable | Additional read access |
 |---|---|---|
 | Lead | /work for summary and log, /brief for common inputs | /alpha, /bravo, /charlie, /delta, /echo, /review |
-| Document Retriever | /work for catalogue, fetch_official for original downloads | /sources |
+| Document Retriever | /work for catalogue, fetch_official for original downloads | /sources, playwright_official for interactive pages |
 | Researchers and their assistants | /work for their team only | Their team's existing work |
 | Reviewer | /work for drafts and checks, /output for review.md only | /alpha, /bravo, /charlie, /delta, /echo |
 
@@ -85,8 +85,12 @@ receipt, hash and precise location. Verify links and folder contents before hand
 
 ## Web search and shared evidence
 
-The Retriever may use web_search to locate public sources. Researchers and assistants should check
-the brief and supplied evidence first. They may use web_search for other relevant public information
+The Retriever may use web_search to locate public sources and playwright_official to inspect interactive
+publication pages. Record the chosen URL and controls in the catalogue. Preserve evidence with
+fetch_official.
+
+Researchers and assistants should check the brief and supplied evidence first.
+They may use web_search for other relevant public information
 or documents only when essential to their assigned task. For example, search for a missing definition
 if the calculation depends on it. If the supplied evidence answers the question, skip the search.
 

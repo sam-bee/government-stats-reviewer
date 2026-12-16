@@ -61,6 +61,8 @@ class Boundaries(unittest.TestCase):
                 skills = ("test ! -e /skills" if name.startswith("echo-") else
                           "test -r /skills/audit-public-statistics/SKILL.md\ntest ! -w /skills")
                 output = "test -w /output" if name == "reviewer" else "test ! -e /output"
+                guide = ("test -r /skills/playwright-cli/SKILL.md" if name == "document-retriever"
+                         else "test ! -e /skills/playwright-cli")
                 self.ok(name, """
 test "$(cat /sources/source)" = public
 test "$(cat /brief/README.md)" = brief
@@ -78,7 +80,7 @@ test ! -e /pipeline
 test ! -e /.runtime
 python -c 'import socket; assert not any(n != "lo" for i,n in socket.if_nameindex())'
 echo ok > /work/example
-""" + skills + "\n" + output)
+""" + skills + "\n" + output + "\n" + guide)
                 self.assertEqual((self.content/folder/"example").read_text(), "ok\n")
                 (self.content/folder/"example").unlink()
 
@@ -132,6 +134,8 @@ test ! -w /review/work/verify.txt
         for role in ("unrecognised", "openai-researcher", "gemini-research-assistant"):
             self.assertNotEqual(self.call(role, "true").returncode, 0)
         self.assertNotEqual(self.call("main", "https://example.invalid", "fetch").returncode, 0)
+        denied = self.call("alpha-researcher", "{}", "playwright")
+        self.assertIn("Action unavailable", denied.stderr)
         source = self.content / SOURCES
         source.rename(self.content / "saved")
         source.symlink_to(self.content / TEAMS["bravo"])
