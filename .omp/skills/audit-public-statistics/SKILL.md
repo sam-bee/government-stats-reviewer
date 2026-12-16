@@ -39,3 +39,31 @@ Rate important findings on two separate axes and justify each with evidence.
 - **Confidence** measures support for the stated conclusion. Use low for ambiguous or incomplete evidence, moderate for reproducible evidence with a material uncertainty, and high for a conclusive check independently validated against primary evidence.
 
 Reconcile the ledger against the brief, including every requested period. Revisit gaps, failed reproductions and a sample of passed checks. Link the final report to evidence by ID. State the tested and planned counts, unresolved limitations and strongest positive and negative results. Preserve superseded conclusions and reasons for changes. Avoid extrapolating beyond the tested claims.
+
+## Guard against overstatement
+
+- Test repeated identifiers before removing rows. Compare the full record, relevant period and historical
+  columns separately. Name the fields that agree and differ. Recalculate the residual after any proposed
+  adjustment. Never infer an error in another aggregate from repeated keys alone.
+- Check that the numerator, denominator, population and edition are demonstrably comparable. A rate that
+  fits one alternative numerator suggests a hypothesis. To establish the calculation actually used, seek
+  release-specific methods or reproduce the eligible population. Do not extend a sample to a national series.
+- Reconcile every claim of exact agreement against its exception count, rounding and scope. Separate a
+  verified contradiction, likely mechanism and possible impact into claims with their own confidence.
+  A discrepancy between published measures does not establish an accounting loss.
+
+## Write for a human reader
+
+Only Markdown findings and reports belong in research-outcomes/. Use a descriptive title and a short
+section for each finding, including negative findings. A good entry answers these questions in order.
+
+1. **What did we find?** Give the outcome in one plain sentence naming the claim, period and population.
+2. **How important and how certain?** Write severity and confidence in words. Justify each separately.
+   A passed test has severity none within its scope. Missing evidence is inconclusive, never a pass.
+3. **What shows it?** Give the exact release and locator, critical numbers, signed difference and tolerance.
+   State a credible alternative explanation, limitation or next check.
+4. **How can I check it?** Link to the script in ../tools/ and evidence in ../misc-notes/<ID>/, or show
+   the complete short arithmetic. Keep raw calculations, long tables and run instructions in misc-notes/.
+
+Use a short ranked summary in the draft and final report. Group related symptoms without adding them
+together. Give passed checks their own section with the number tested and the limits of those tests.

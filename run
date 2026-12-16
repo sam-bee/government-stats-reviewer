@@ -9,5 +9,19 @@ python3 -I pipeline/workspace.py prepare
 python3 -I pipeline/workspace.py main shell 'test -r /RULES.md && python -c "import pandas, openpyxl, xlrd, pypdf, bs4"'
 mkdir -p .runtime
 export AUDIT_EVENTS="$PWD/.runtime/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
+# Mirror an explicit OMP deadline for progress hints. Never supply a default time limit.
+export AUDIT_CLOCK_START="$(date -u +%s)"
+export AUDIT_TIME_LIMIT=""
+previous=""
+for arg in "$@"; do
+  if [[ "$previous" == --max-time ]]; then
+    AUDIT_TIME_LIMIT="$arg"
+  elif [[ "$arg" == --max-time=* ]]; then
+    AUDIT_TIME_LIMIT="${arg#--max-time=}"
+  elif [[ "$arg" == -- ]]; then
+    break
+  fi
+  previous="$arg"
+done
 exec omp --trusted-extension "$PWD/.omp/extensions/audit.ts" --tools audit_shell,task \
   --no-lsp --no-title --no-judge --no-spotlight "$@"

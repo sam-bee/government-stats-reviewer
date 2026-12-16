@@ -5,6 +5,8 @@ modelRoles:
   web: web/brave
 providers:
   webKeyless: false
+  # Enables the per-request Brave pin enforced by the audit extension.
+  webSearchProviderChoice: true
 retry:
   modelFallback: false
   fallbackChains:

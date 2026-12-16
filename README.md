@@ -17,9 +17,10 @@ python3 -m venv .venv
 ```
 
 Authenticate the three providers locally in OMP. OpenAI Codex serves the Lead and OpenAI team.
-Google AI Ultra serves the Gemini team. DeepSeek serves acquisition and review. The Retriever uses
-Brave via an OMP Brave credential or `BRAVE_API_KEY` in an ignored local `.env`. Official HTTPS downloads
-work without a search key. Never put tokens in prompts, receipts, project files or commands.
+Google AI Ultra serves the Gemini team. DeepSeek serves acquisition and review. The Retriever, researchers and their assistants can
+search Brave using a local OMP credential or `BRAVE_API_KEY` in the ignored harness-root `.env`. No key ID
+is needed. Restrict that file to its owner. Only the Retriever can add official documents. Direct downloads
+work without a search key. Keep credentials out of prompts, reports, commits and commands.
 
 Use **./run** for investigations. It starts OMP with an explicit extension and tool list, an offline
 workspace check and private role activity records under `.runtime/`. Bare OMP and custom overrides
@@ -45,13 +46,40 @@ The [Lead workflow](.omp/AGENTS.md), [shared rules](RULES.md), [profiles](.omp/a
 session. Two researchers can each send work to their own assistant. They can use smaller batches when
 appropriate. Each specialist has to return its results before the caller continues.
 
+### Reading a team's work
+
+Start with `research-outcomes/final.md`. This folder is exclusively for short human-readable Markdown
+findings, including passed checks, the draft and final report. Look in `misc-notes/` for evidence tables,
+logs, extracts and other machine outputs, `tools/` for scripts and `plan/coverage.md` for the coverage index.
+These are filing instructions. The checker flags misplaced files and leaves original evidence intact.
+
+### Timed investigations
+
+There is no default time limit. If you pass OMP an explicit `--max-time` in seconds or with a suffix
+such as `m` or `h`, each audit_shell response shows approximate UTC handoff targets. The suggested split
+reserves half the time for the second pass, comparison and summary. The targets are prompts. A long
+blocking task can still run into the hard stop. The Lead keeps a provisional summary between stages.
+
+After an investigation, check the handoffs even if OMP exited successfully.
+
+```bash
+python3 -I pipeline/check_run.py
+```
+
+This checks the latest local trace and the default content directory. Use `--events PATH --content DIR`
+to select an earlier trace and its matching tree. It reports missing stages, stale or absent deliverables,
+blocked events and filing mistakes. It cannot certify that the claims are true. Read the reports before
+relying on them. For a new investigation select a fresh content directory to keep previous evidence separate.
+
 ## Access and limitations
 
 The [extension](.omp/extensions/audit.ts) accepts the role from OMP. It checks role, provider, tools and
 delegation. [Workspace policy](pipeline/workspace.py) runs each command in fresh Linux namespaces with
 no external network, host home, credentials, Git history or other team's directory. Inputs and shared
 skills are mounted read-only. Researchers share files with their own assistants. The Reviewer and Lead
-can read both teams. Direct peer and cross-instance messaging are disabled. Check the local event log
+can read both teams. Direct peer and cross-instance messaging are disabled.
+Brave queries leave the machine through OMP. Query only public terms. The rules on what agents may send
+are instructions. The offline shell cannot prevent disclosure through an authorised search tool. Check the local event log
 against the reports before relying on model attribution. This isolates files. Teams can still share statistical
 assumptions. The Lead can see both teams, so neutral dispatches and shared-input records still matter.
 
@@ -71,7 +99,7 @@ PYTHONPATH=pipeline python3 -B -m unittest discover -s tests -v
 node tests/policy.mjs
 ```
 
-The first command checks retrieval and real Bubblewrap boundaries. The second tests the extension policy
+The first command checks retrieval, handoff validation and real Bubblewrap boundaries. The second tests the extension policy
 with simulated OMP contexts, using Node 22 or later. Neither starts OMP.
 
 ## Version control
