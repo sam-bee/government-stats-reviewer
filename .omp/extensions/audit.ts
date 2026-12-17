@@ -79,13 +79,15 @@ function invoke(ctx, tool, value, signal) {
   if (process.env.AUDIT_CONTENT_DIR) env.AUDIT_CONTENT_DIR = process.env.AUDIT_CONTENT_DIR;
   const action = {audit_shell:"shell", fetch_official:"fetch", playwright_official:"playwright"}[tool];
   const args = ["-I", join(ctx.cwd, "pipeline/workspace.py"), role(ctx), action, value];
+  const browser = tool === "playwright_official";
+  const limits = browser ? {maxBuffer: Infinity} : {timeout: 125000, maxBuffer: 1024 * 1024};
   return new Promise(resolve => {
-    execFile("/usr/bin/python3", args, {env, signal, timeout: 125000, maxBuffer: 1024 * 1024,
+    execFile("/usr/bin/python3", args, {env, signal, ...limits,
       killSignal: "SIGKILL", encoding: "utf8"}, (err, stdout, stderr) => {
       record(ctx, "result", {tool, success: !err});
       const text = [stdout, stderr].filter(Boolean).join("\n");
       const prefix = err ? "Failed (" + (err.code ?? err.signal ?? "interrupted") + ")\n" : "";
-      const body = text.length > 16000 ? text.slice(0, 14500) + "\n[truncated]\n" + text.slice(-1400) : text;
+      const body = !browser && text.length > 16000 ? text.slice(0, 14500) + "\n[truncated]\n" + text.slice(-1400) : text;
       resolve({content: [{type: "text", text: (tool === "audit_shell" ? timing() : "") + prefix + (body || "(no output)")}],
         details: {success: !err}, isError: !!err});
     });
@@ -108,7 +110,7 @@ export default function audit(pi) {
   });
   pi.registerTool({
     name: "playwright_official", label: "Inspect official page", loadMode: "essential", hidden: true,
-    description: "Retriever only. Render a public official HTTPS page in a fresh Playwright browser. Omit steps for a snapshot. Replay up to four steps using exact button or tab names, or a dropdown name and option label. Use fetch_official to preserve originals.",
+    description: "Retriever only. Render a public HTTPS page in a fresh Playwright browser. Omit steps for a snapshot. Use exact button or tab names, or a dropdown name and option label. Use fetch_official to preserve originals.",
     parameters: z.object({url: z.string(), steps: z.array(z.object({
       name: z.string(), option: z.string().optional(),
     })).optional()}),

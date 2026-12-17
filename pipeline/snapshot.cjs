@@ -1,4 +1,4 @@
-// Run only inside the isolated browser namespace. The parent supplies approved GET responses.
+// The parent supplies public GET responses and enforces one deadline for the whole visit.
 const { createRequire } = require("node:module");
 const { realpathSync } = require("node:fs");
 const { createInterface } = require("node:readline");
@@ -10,7 +10,7 @@ const send = message => console.log(JSON.stringify(message));
 async function inspect() {
   const {page: landing, steps} = await receive();
   // The outer Bubblewrap namespace isolates Chrome, including its driver and temporary profile.
-  const browser = await chromium.launch({executablePath:"/chrome/chrome", args:["--disable-gpu"]});
+  const browser = await chromium.launch({executablePath:"/chrome/chrome", args:["--disable-gpu"], timeout:0});
   try {
     const context = await browser.newContext({acceptDownloads:false, serviceWorkers:"block"});
     const page = await context.newPage();
@@ -22,9 +22,8 @@ async function inspect() {
       page.on(event, req => { active.delete(req); changed = Date.now(); });
     }
     async function settle() {
-      const start = changed = Date.now();
+      changed = Date.now();
       while (active.size || Date.now() - changed < 500) {
-        if (Date.now() - start > 5000) { skipped++; break; }
         await new Promise(resolve => setTimeout(resolve, 100));
       }
     }
@@ -49,8 +48,8 @@ async function inspect() {
       }
       await route.fulfill({headers:result.headers, body:Buffer.from(result.body,"base64")});
     });
-    page.setDefaultTimeout(4000);
-    await page.goto(landing.url, {waitUntil:"domcontentloaded", timeout:45000});
+    page.setDefaultTimeout(0);
+    await page.goto(landing.url, {waitUntil:"domcontentloaded"});
     await settle();
     for (const [index, step] of steps.entries()) {
       const byName = {name:step.name, exact:true};
@@ -69,7 +68,7 @@ async function inspect() {
     const body = page.locator("body");
     const snapshot = await body.ariaSnapshot();
     const base = await page.evaluate(() => document.baseURI);
-    return {base, snapshot:snapshot.length > 11500 ? snapshot.slice(0,11500) + "\n[truncated]" : snapshot, skipped};
+    return {base, snapshot, skipped};
   } finally {
     await browser.close();
   }

@@ -23,7 +23,7 @@ SECRET = re.compile(r"(?:^|[&;])(?:[\w-]*token|api[_-]?key|sig(?:nature)?|passwo
 
 
 def checked(url):
-    if not url or len(url) > 4096 or not url.isascii() or re.search(r"[\x00-\x20\x7f\\]", url):
+    if not url or not url.isascii() or re.search(r"[\x00-\x20\x7f\\]", url):
         raise ValueError("expected a percent-encoded HTTPS URL")
     u = urlsplit(url)
     if u.scheme != "https" or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::443)?", u.netloc, re.I):
@@ -52,8 +52,8 @@ def public_socket(address, timeout, source_address=None):
 
 
 @contextlib.contextmanager
-def request(u):
-    conn = http.client.HTTPSConnection(u.hostname, timeout=18, context=ssl.create_default_context())
+def request(u, *, timeout=18):
+    conn = http.client.HTTPSConnection(u.hostname, timeout=timeout, context=ssl.create_default_context())
     conn._create_connection = public_socket
     try:
         conn.request("GET", urlunsplit(("", "", u.path or "/", u.query, "")),

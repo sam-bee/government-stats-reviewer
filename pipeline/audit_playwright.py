@@ -1,4 +1,4 @@
-"""Broker bounded, anonymous official GETs for a network-isolated Playwright snapshot."""
+"""Supply public HTTPS responses to a network-isolated Playwright browser."""
 import base64
 import http.client
 import json
@@ -15,7 +15,9 @@ import audit_fetch as fetch
 
 CHROME = Path("/opt/google/chrome")
 CLI = Path("/usr/local/bin/playwright-cli")
-MAX_ASSET = 4 * 1024 * 1024
+MAX_REQUESTS = 96
+MAX_BYTES = 36 * 1024 * 1024
+INSPECTION_SECONDS = 120
 PAGE_TYPES = {"text/html", "application/xhtml+xml"}
 ASSET_TYPES = PAGE_TYPES | {
     "text/css", "text/javascript", "application/javascript", "application/json", "text/plain",
@@ -30,20 +32,21 @@ class PublicPage:
     """Only the broker has network access. No browser headers, cookies or POST bodies cross over."""
 
     def __init__(self):
-        self.remaining = 24 * 1024 * 1024
-        self.requests = 64
+        self.remaining = MAX_BYTES
+        self.requests = MAX_REQUESTS
 
     def get(self, url, *, page=False):
         target = fetch.checked(url)
-        for step in range(fetch.MAX_REDIRECTS + 1):
+        # Redirects and resources share the same budgets and wall-clock deadline.
+        while True:
             if self.requests <= 0 or self.remaining <= 0:
                 raise ValueError("page request budget reached")
             self.requests -= 1
-            with fetch.request(target) as response:
+            with fetch.request(target, timeout=None) as response:
                 headers = response.headers
                 if response.status in (301, 302, 303, 307, 308):
-                    if not headers.get("Location") or step == fetch.MAX_REDIRECTS:
-                        raise ValueError("invalid or excessive redirects")
+                    if not headers.get("Location"):
+                        raise ValueError("missing redirect location")
                     target = fetch.checked(urljoin(target.geturl(), headers["Location"]))
                     continue
                 if response.status != 200:
@@ -52,11 +55,10 @@ class PublicPage:
                         or headers.get_content_disposition() == "attachment"
                         or headers.get("Content-Encoding", "identity").lower() != "identity"):
                     raise ValueError("unsupported page resource. Use fetch_official for files")
-                limit = min(self.remaining, MAX_ASSET)
-                body = response.read(limit + 1)
+                body = response.read(self.remaining + 1)
                 self.remaining -= len(body)
-                if len(body) > limit:
-                    raise ValueError("page resource too large")
+                if self.remaining < 0:
+                    raise ValueError("page resource too large for remaining byte budget")
                 allowed = {k: headers[k] for k in ("Content-Type", "Access-Control-Allow-Origin",
                            "Content-Security-Policy") if k in headers}
                 return {"url": target.geturl(), "headers": allowed,
@@ -70,20 +72,20 @@ def browser_command():
         "--ro-bind", "/usr", "/usr", "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib",
         "--symlink", "usr/lib64", "/lib64", "--ro-bind", str(CHROME), "/chrome",
         "--ro-bind", str(HERE / "snapshot.cjs"), "/snapshot.cjs",
-        "--proc", "/proc", "--dev", "/dev", "--size", "268435456", "--tmpfs", "/tmp",
+        "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--setenv", "HOME", "/tmp", "--setenv", "LANG", "C.UTF-8", "--setenv", "PATH", "/usr/bin:/bin",
-        "--chdir", "/tmp", "--", "/usr/bin/prlimit", "--cpu=45", "--core=0", "--",
+        "--chdir", "/tmp", "--", "/usr/bin/prlimit", "--core=0", "--",
         "/usr/bin/node", "/snapshot.cjs",
     ]
 
 
 def snapshot(url, steps=()):
     fetch.checked(url)
-    if not isinstance(steps, (list, tuple)) or len(steps) > 4:
-        raise ValueError("expected up to four controls")
+    if not isinstance(steps, (list, tuple)):
+        raise ValueError("expected a list of controls")
     for step in steps:
         if (not isinstance(step, dict) or not step.get("name") or step.keys() - {"name", "option"}
-                or not all(isinstance(v, str) and 0 < len(v) <= 200 for v in step.values())):
+                or not all(isinstance(v, str) and v for v in step.values())):
             raise ValueError("expected a control name and optional option label")
     if not CLI.is_file() or not (CHROME / "chrome").is_file():
         raise ValueError("Playwright CLI or Chrome unavailable")
@@ -97,12 +99,12 @@ def snapshot(url, steps=()):
                           stderr=subprocess.DEVNULL, env={}) as worker:
         try:
             reply = {"page": page, "steps": steps}
-            for _ in range(81):
+            while True:
                 worker.stdin.write(json.dumps(reply).encode() + b"\n")
                 worker.stdin.flush()
-                line = worker.stdout.readline(65537)
-                if not line or len(line) > 65536:
-                    raise ValueError("Playwright unavailable or snapshot too large")
+                line = worker.stdout.readline()
+                if not line:
+                    raise ValueError("Playwright closed before returning a snapshot")
                 message = json.loads(line)
                 if "snapshot" in message:
                     base = fetch.checked(message["base"]).geturl()
@@ -114,19 +116,18 @@ def snapshot(url, steps=()):
                     reply = broker.get(message["get"])
                 except (ValueError, OSError, http.client.HTTPException):
                     reply = None
-            raise ValueError("too many page resources")
         finally:
             worker.kill()
 
 
 if __name__ == "__main__":
     signal.signal(signal.SIGALRM, deadline)
-    signal.alarm(75)
+    signal.alarm(INSPECTION_SECONDS)
     try:
         args = json.loads(sys.argv[1])
         result = snapshot(args["url"], args.get("steps", []))
     except Exception as exc:
-        reason = str(exc)[:200] if type(exc) in (ValueError, RuntimeError) else type(exc).__name__
+        reason = str(exc) if type(exc) in (ValueError, RuntimeError) else type(exc).__name__
         print("Playwright inspection failed. " + reason)
         sys.exit(1)
     print(json.dumps(result, ensure_ascii=False))
