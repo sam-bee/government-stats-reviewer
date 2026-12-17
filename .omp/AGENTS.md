@@ -71,4 +71,4 @@ substitutions privately to the user after review.
 Never present an unreviewed claim as ready for publication. No external publication or contact.
 
 Use CPU, RAM and local disk for the work. GPU availability on the host does not imply access here.
-The operator handles commits outside the workspace under the version control guidance in README.md.
+The operator handles commits outside the workspace.
