@@ -3,7 +3,6 @@ import argparse
 from collections import Counter
 from datetime import datetime
 import json
-import os
 from pathlib import Path
 import stat
 import sys
@@ -118,8 +117,7 @@ def check(content, trace, *, usage_rows=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--content", type=Path, default=os.environ.get("AUDIT_CONTENT_DIR")
-                        or ROOT.parent / ROSTER["defaultContent"])
+    parser.add_argument("--content", type=Path, default=ROOT.parent / ROSTER["defaultContent"])
     parser.add_argument("--events", type=Path, help="Default to the latest local launch trace")
     args = parser.parse_args()
     log = args.events or max((ROOT / ".runtime").glob("*.jsonl"), default=None)

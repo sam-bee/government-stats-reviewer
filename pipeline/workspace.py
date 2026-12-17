@@ -6,7 +6,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 ROSTER = json.loads((ROOT / "pipeline/roster.json").read_text())
-CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or ROOT.parent / ROSTER["defaultContent"]).resolve()
+CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or ROOT.parent / ROSTER["defaultContent"])
+CONTENT = CONTENT.parent.resolve() / CONTENT.name
 BRIEF = "00-research-brief"
 SOURCES = "01-raw-official-documents"
 REVIEW = ROSTER["reviewer"]["folder"]
@@ -33,8 +34,10 @@ def directory(relative):
 
 def prepare():
     """Create the standard project layout without replacing existing work."""
+    if CONTENT.name != ROSTER["defaultContent"] or CONTENT.is_symlink():
+        raise ValueError("Use a real directory named research-content. Never rename or link it.")
     if any(path.name not in TEAMS.values() for path in CONTENT.glob("??-*-research")):
-        raise ValueError("Different team folders found. Choose a fresh AUDIT_CONTENT_DIR.")
+        raise ValueError("Different team folders found. Archive the contents of research-content first.")
     folders = [BRIEF, SOURCES, REVIEW_OUTPUT, *dict.fromkeys(ROLE_WORK.values())]
     for team in TEAMS.values():
         folders.extend(f"{team}/{child}" for child in ("plan", "tools", "misc-notes", "research-outcomes"))

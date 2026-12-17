@@ -13,8 +13,8 @@ class Boundaries(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.content = Path(tmp.name).resolve()
-        self.env = dict(os.environ, AUDIT_CONTENT_DIR=tmp.name, PRIVATE_TEST="hidden")
+        self.content = Path(tmp.name).resolve() / "research-content"
+        self.env = dict(os.environ, AUDIT_CONTENT_DIR=str(self.content), PRIVATE_TEST="hidden")
         self.runner = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/workspace.py")]
         prepared = subprocess.check_output(self.runner + ["prepare"], env=self.env, text=True)
         self.assertEqual(prepared.strip(), str(self.content))
@@ -32,7 +32,7 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_layout(self):
-        self.assertEqual(ROSTER["defaultContent"], "research-content-two-teams")
+        self.assertEqual(ROSTER["defaultContent"], "research-content")
         expected = {"alpha": "02-alpha-research", "charlie": "04-charlie-research"}
         self.assertEqual(TEAMS, expected)
         roles = {"main": "08-lead-summary", "reviewer": "07-review/work",
@@ -47,13 +47,33 @@ class Boundaries(unittest.TestCase):
         subprocess.run(self.runner + ["prepare"], env=self.env, check=True, capture_output=True)
         self.assertEqual((self.content/BRIEF/"README.md").read_text(), "brief")
 
+    def test_launcher_refuses_archived_workspace(self):
+        # Isolate the launcher from the real harness and OMP even if the guard regresses.
+        launcher = self.content.parent / "run"
+        launcher.write_bytes((ROOT / "run").read_bytes())
+        proc = subprocess.run(["bash", str(launcher)], env=self.env, text=True, capture_output=True)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("Unset AUDIT_CONTENT_DIR", proc.stderr)
+
+    def test_fixed_workspace_name(self):
+        renamed = self.content.parent / "other-name"
+        linked = self.content.parent / "link" / "research-content"
+        linked.parent.mkdir()
+        linked.symlink_to(self.content)
+        for path in (renamed, linked):
+            proc = subprocess.run(self.runner + ["prepare"], env=dict(self.env, AUDIT_CONTENT_DIR=str(path)),
+                                  text=True, capture_output=True)
+            self.assertNotEqual(proc.returncode, 0)
+            self.assertIn("named research-content", proc.stderr)
+        self.assertFalse(renamed.exists())
+
     def test_preserve_prior_run(self):
-        old = self.content/"previous"
+        old = self.content.parent / "previous" / "research-content"
         (old/"06-echo-research").mkdir(parents=True)
         proc = subprocess.run(self.runner + ["prepare"], env=dict(self.env, AUDIT_CONTENT_DIR=str(old)),
                               text=True, capture_output=True)
         self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("fresh AUDIT_CONTENT_DIR", proc.stderr)
+        self.assertIn("Archive the contents", proc.stderr)
         self.assertEqual(list(old.iterdir()), [old/"06-echo-research"])
 
     def test_shared_mounts_and_own_writes(self):

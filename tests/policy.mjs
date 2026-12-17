@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const temp = mkdtempSync(join(tmpdir(), "audit-policy-"));
 process.on("exit", () => rmSync(temp, {recursive: true, force: true}));
-process.env.AUDIT_CONTENT_DIR = join(temp, "content");
+process.env.AUDIT_CONTENT_DIR = join(temp, "research-content");
 process.env.AUDIT_EVENTS = join(temp, "events.jsonl");
 execFileSync("python3", ["-I", "pipeline/workspace.py", "prepare"]);
 const code = readFileSync(".omp/extensions/audit.ts", "utf8");

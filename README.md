@@ -69,10 +69,13 @@ clues to team identity. Record dependencies when interpreting agreement.
 
 ## Research record
 
-Use a dedicated content directory for each investigation. The default is `../research-content-two-teams`.
-Select an alternative with `AUDIT_CONTENT_DIR=/absolute/path ./run`. Start from a clean tree with
-no home directories, links, nested mounts, secrets or repositories inside the working directories.
-The launcher creates missing folders. Give the Lead a topic or prepare a brief in advance.
+Always use the same working directory, `../research-content/`. Never rename it or add a team,
+date or topic suffix. The launcher refuses an inherited `AUDIT_CONTENT_DIR`. It creates missing
+folders and preserves existing files for continuation. Keep links, nested mounts,
+credentials, home directories and Git repositories outside the workspace.
+
+Before a new investigation, follow `../AGENTS.md` to archive the previous contents. Start with
+an empty workspace and give the Lead a topic or prepare a brief in advance.
 
 | Directory | Contents | Author |
 |---|---|---|
@@ -117,7 +120,13 @@ to select a specific trace and its matching tree.
 The two-team check requires two starts per researcher, retrieval, review and 12 handoff files.
 It reports missing stages, stale or absent deliverables, blocked events and filing mistakes.
 Starts cannot establish that an assignment finished or a claim is valid. Read the reports before
-relying on them. For a new investigation select a fresh content directory to keep previous evidence separate.
+relying on them.
+
+Archive completed and interrupted runs in the single [research outcomes repository](https://gitlab.personalinfra.co.uk/public-data-audit/research-outcomes)
+at `../research-outcomes/YYYY-MM-DD/HHMMSSZ-topic/research-content/` using UTC. File follow-up
+comparisons and replay code there under their assessment date. Keep these materials out of
+`dfe`. Verify the archived files, private backup and Git push before clearing the workspace
+contents. Leave the directory itself in place.
 
 ### Token counts
 

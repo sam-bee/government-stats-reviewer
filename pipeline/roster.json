@@ -1,5 +1,5 @@
 {
-  "defaultContent": "research-content-two-teams",
+  "defaultContent": "research-content",
   "main": {"model": "openai-codex/gpt-6.3-astra", "folder": "08-lead-summary"},
   "document-retriever": {"model": "deepseek/deepseek-flash", "folder": "01-raw-official-documents/catalogue"},
   "reviewer": {"model": "deepseek/deepseek-flash", "folder": "07-review"},
