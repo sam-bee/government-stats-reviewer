@@ -35,6 +35,13 @@ class Boundaries(unittest.TestCase):
         proc = self.call(role, "set -eu\n" + cmd)
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
+    def test_isolated_scripts_use_the_trusted_layout(self):
+        (self.content / "workspace_layout.py").write_text("raise AssertionError('untrusted import')")
+        env = dict(self.env, PYTHONPATH=str(self.content))
+        checker = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/check_run.py"), "--help"]
+        for command in (self.runner + ["prepare"], checker):
+            subprocess.run(command, cwd=self.content, env=env, check=True, capture_output=True)
+
     def test_launcher_refuses_archived_workspace(self):
         # Isolate the launcher from the real harness and OMP even if the guard regresses.
         launcher = self.content.parent / "run"

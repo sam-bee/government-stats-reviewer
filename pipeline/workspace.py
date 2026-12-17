@@ -1,21 +1,19 @@
 """Broker for OMP's project extension. Only the trusted extension supplies a role."""
-import json
 import os
 from pathlib import Path
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-ROSTER = json.loads((ROOT / "pipeline/roster.json").read_text())
-CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or ROOT.parent / ROSTER["defaultContent"])
+# Python -I omits the script directory. Import from the trusted pipeline only.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from workspace_layout import (
+    BRIEF, CATALOGUE, DEFAULT_CONTENT, RETRIEVER, REVIEW, REVIEW_OUTPUT,
+    REVIEW_WORK, ROOT, ROSTER, SOURCES, SUMMARY, TEAM_DIRS, TEAMS,
+)
+sys.path.pop(0)
+
+CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or DEFAULT_CONTENT)
 CONTENT = CONTENT.parent.resolve() / CONTENT.name
-BRIEF = "00-research-brief"
-SOURCES = "01-raw-official-documents"
-REVIEW = ROSTER["reviewer"]["folder"]
-REVIEW_OUTPUT = f"{REVIEW}/output"
-SUMMARY = ROSTER["main"]["folder"]
-TEAMS = {name: team["folder"] for name, team in ROSTER["teams"].items()}
-RETRIEVER = "document-retriever"
-ROLE_WORK = {"main": SUMMARY, RETRIEVER: ROSTER[RETRIEVER]["folder"], "reviewer": f"{REVIEW}/work"}
+ROLE_WORK = {"main": SUMMARY, RETRIEVER: CATALOGUE, "reviewer": REVIEW_WORK}
 SKILL_ROLES = set(ROLE_WORK)
 for name, team in ROSTER["teams"].items():
     for suffix in ("researcher", "research-assistant"):
@@ -40,7 +38,7 @@ def prepare():
         raise ValueError("Different team folders found. Archive the contents of research-content first.")
     folders = [BRIEF, SOURCES, REVIEW_OUTPUT, *dict.fromkeys(ROLE_WORK.values())]
     for team in TEAMS.values():
-        folders.extend(f"{team}/{child}" for child in ("plan", "tools", "misc-notes", "research-outcomes"))
+        folders.extend(f"{team}/{child}" for child in TEAM_DIRS)
     for item in folders:
         path = CONTENT / item
         if path.resolve() != path:

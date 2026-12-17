@@ -7,24 +7,28 @@ from pathlib import Path
 import stat
 import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-ROSTER = json.loads((ROOT / "pipeline/roster.json").read_text())
-TEAMS = {name: team["folder"] for name, team in ROSTER["teams"].items()}
-REVIEW = ROSTER["reviewer"]["folder"]
+# Python -I omits the script directory. Import from the trusted pipeline only.
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from workspace_layout import (
+    BRIEF, CATALOGUE, DEFAULT_CONTENT, OUTCOMES, PLAN, RETRIEVER, REVIEW_OUTPUT,
+    REVIEW_WORK, ROOT, ROSTER, SOURCES, SUMMARY, TEAMS,
+)
+sys.path.pop(0)
+
 TOKEN_FIELDS = ("input", "cacheRead", "cacheWrite", "output", "totalTokens")
 
 
 def artefacts():
-    summary = ROSTER["main"]["folder"]
-    yield "00-research-brief/README.md"
-    yield ROSTER["document-retriever"]["folder"] + "/index.md"
-    yield "01-raw-official-documents/fetches.jsonl"
+    yield f"{BRIEF}/README.md"
+    yield f"{CATALOGUE}/index.md"
+    yield f"{SOURCES}/fetches.jsonl"
     for folder in TEAMS.values():
-        for name in ("plan/coverage.md", "research-outcomes/draft.md", "research-outcomes/final.md"):
-            yield f"{folder}/{name}"
-    yield f"{REVIEW}/output/review.md"
-    yield f"{summary}/stages.md"
-    yield f"{summary}/summary.md"
+        yield f"{folder}/{PLAN}/coverage.md"
+        yield f"{folder}/{OUTCOMES}/draft.md"
+        yield f"{folder}/{OUTCOMES}/final.md"
+    yield f"{REVIEW_OUTPUT}/review.md"
+    yield f"{SUMMARY}/stages.md"
+    yield f"{SUMMARY}/summary.md"
 
 
 def usage_summary(rows):
@@ -76,7 +80,7 @@ def check(content, trace, *, usage_rows=None):
     if beginning is None:
         yield "No Lead session in event log"
         return
-    required = {"document-retriever": 1, **dict.fromkeys(researchers, 2), "reviewer": 1}
+    required = {RETRIEVER: 1, **dict.fromkeys(researchers, 2), "reviewer": 1}
     for role, minimum in required.items():
         if starts[role] < minimum:
             yield f"Missing stage for {role} ({starts[role]}/{minimum} starts)"
@@ -95,29 +99,29 @@ def check(content, trace, *, usage_rows=None):
             continue
         if not stat.S_ISREG(info.st_mode) or not info.st_size:
             yield f"Empty or invalid {name}"
-        elif info.st_mtime < beginning and not name.startswith("00-"):
+        elif info.st_mtime < beginning and not name.startswith(f"{BRIEF}/"):
             yield f"Predates this run {name}"
         elif name.endswith("/summary.md"):
             with path.open("rb") as handle:
                 if b"incomplete" in handle.readline(256).lower():
                     yield "Lead summary marked incomplete"
-    output = content / REVIEW / "output"
+    output = content / REVIEW_OUTPUT
     if output.resolve() == output and output.is_dir():
         for entry in output.iterdir():
             if entry.name != "review.md":
-                yield f"Unexpected {REVIEW}/output/{entry.name}. Keep working files in {REVIEW}/work/"
+                yield f"Unexpected {REVIEW_OUTPUT}/{entry.name}. Keep working files in {REVIEW_WORK}/"
     for folder in TEAMS.values():
-        outcomes = content / folder / "research-outcomes"
+        outcomes = content / folder / OUTCOMES
         if outcomes.resolve() == outcomes and outcomes.is_dir():
             misplaced = sum(1 for item in outcomes.iterdir()
                             if item.suffix != ".md" or item.is_symlink() or not item.is_file())
             if misplaced:
-                yield f"{folder}/research-outcomes has {misplaced} entries other than Markdown write-ups"
+                yield f"{folder}/{OUTCOMES} has {misplaced} entries other than Markdown write-ups"
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--content", type=Path, default=ROOT.parent / ROSTER["defaultContent"])
+    parser.add_argument("--content", type=Path, default=DEFAULT_CONTENT)
     parser.add_argument("--events", type=Path, help="Default to the latest local launch trace")
     args = parser.parse_args()
     log = args.events or max((ROOT / ".runtime").glob("*.jsonl"), default=None)
