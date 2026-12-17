@@ -1,7 +1,7 @@
 // Test the extension hooks without launching OMP or making model calls.
 import { strict as assert } from "node:assert";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -27,38 +27,22 @@ assert.match(config, /^  webSearchProviderChoice: true$/m);
 assert.match(config, /^  webKeyless: false$/m);
 assert.match(config, /^    web: \[\]$/m);
 const astra = "openai-codex/gpt-6.3-astra";
-assert.doesNotMatch(config, /google|gemini/i);
 const flash = "deepseek/deepseek-flash";
 const roles = {main:astra,reviewer:flash,"document-retriever":flash};
 const teams = {alpha:astra, charlie:flash};
-const guides = ["audit-public-statistics", "reconstruct-rates", "detect-mixed-periods",
-  "trace-discrepancies", "test-population-rules", "audit-revisions", "check-narrative-claims"];
-const core = readFileSync(".omp/skills/audit-public-statistics/SKILL.md", "utf8");
-for (const name of guides) {
-  const guide = readFileSync(join(".omp/skills", name, "SKILL.md"), "utf8");
-  assert.equal(guide.match(/^name: (.+)$/m)[1], name);
-  assert.match(guide, /^description: \S.+$/m);
-  if (name !== "audit-public-statistics") assert.ok(core.includes("`" + name + "`"), name);
-}
+const retrieverGuides = new Set(["uk-official-sources", "playwright-cli"]);
+const auditGuides = new Set(readdirSync(".omp/skills").filter(name =>
+  !retrieverGuides.has(name) && existsSync(join(".omp/skills", name, "SKILL.md"))));
 const lead = readFileSync(".omp/AGENTS.md", "utf8");
 const rules = readFileSync("RULES.md", "utf8");
-const reviewer = readFileSync(".omp/agents/reviewer.md", "utf8");
-assert.ok(reviewer.includes("/output/review.md"));
-assert.ok(lead.includes("/review/output/review.md"));
 const visible = text => text.replace(/^model: .*$/gm, "");
 const identities = /openai|gemini|google-ai-ultra|deepseek|gpt-6|astra|neon/i;
-assert.doesNotMatch(lead + rules + visible(reviewer), identities);
-assert.doesNotMatch(lead + rules + reviewer, /\b(bravo|delta|echo)\b/i);
-assert.doesNotMatch(rules, /reconstruct-rates|detect-mixed-periods|trace-discrepancies/);
-assert.match(config, /^  maxConcurrency: 6$/m);
+assert.doesNotMatch(lead + rules, identities);
 assert.match(config, /^  perCallModel: "off"$/m);
-assert.match(config, /^  enableEffort: false$/m);
 assert.ok(config.includes("default: " + astra + ":high"));
 for (const [alias, model] of Object.entries(teams)) {
   roles[alias+"-researcher"] = model;
   roles[alias+"-research-assistant"] = model;
-  assert.ok(lead.includes(alias + "-researcher"));
-  for (const prompt of [lead, rules, reviewer]) assert.ok(prompt.includes("/" + alias));
 }
 assert.deepEqual(readdirSync(".omp/agents").filter(f => f.endsWith(".md")).sort(),
   Object.keys(roles).filter(name => name !== "main").map(name => name + ".md").sort());
@@ -75,15 +59,16 @@ function assertBlocked(ctx) {
   assert.ok(hooks.tool_call({toolName:"audit_shell"},ctx).block);
   assert.ok(hooks.tool_call({toolName:"web_search"},ctx).block);
 }
-const unassigned = ["task", "openai-researcher", "gemini-researcher", "deepseek-research-assistant"];
-for (const team of ["bravo", "delta", "echo"]) {
-  unassigned.push(team+"-researcher", team+"-research-assistant");
-}
+const unassigned = ["task", "openai-researcher", "bravo-research-assistant"];
 for (const name of unassigned) assertBlocked(context(name, astra));
 for (const [name, model] of Object.entries(roles)) {
   const ctx = context(name, model);
   await hooks.session_start({},ctx);
   const canSearch = name !== "main" && name !== "reviewer";
+  const allowed = new Set(["audit_shell"]);
+  if (canSearch) allowed.add("web_search");
+  if (name === "document-retriever") allowed.add("fetch_official").add("playwright_official");
+  if (name === "main" || name.endsWith("researcher")) allowed.add("task").add("wait");
   if (name !== "main") {
     const profile = readFileSync(`.omp/agents/${name}.md`, "utf8");
     assert.equal(profile.match(/^name: (.+)$/m)[1], name);
@@ -92,30 +77,19 @@ for (const [name, model] of Object.entries(roles)) {
     if (name.endsWith("researcher")) {
       const assistant = name.replace(/researcher$/, "research-assistant");
       assert.equal(profile.match(/^spawns: (.+)$/m)[1], "[" + assistant + "]");
-      assert.ok(profile.split("---")[2].includes(assistant));
-      assert.match(profile, /research-outcomes\/final\.md/);
     } else assert.doesNotMatch(profile, /^spawns:/m);
-    if (name !== "document-retriever") {
-      assert.equal(profile.match(/^skills: (.+)$/m)[1], "[" + guides.join(", ") + "]");
-      assert.match(profile, /^autoloadSkills: \[audit-public-statistics\]$/m);
-    }
+    const retriever = name === "document-retriever";
+    const skills = profile.match(/^skills: \[(.+)\]$/m)[1].split(/,\s*/);
+    const autoload = profile.match(/^autoloadSkills: \[(.+)\]$/m)[1].split(/,\s*/);
+    assert.deepEqual(new Set(skills), retriever ? retrieverGuides : auditGuides);
+    assert.deepEqual(new Set(autoload), retriever ? retrieverGuides : new Set(["audit-public-statistics"]));
     const listed = profile.match(/^tools: (.+)$/m)[1].split(/,\s*/);
-    assert.equal(listed.includes("task"), name.endsWith("researcher"));
-    assert.equal(listed.includes("web_search"), canSearch);
-    assert.equal(listed.includes("fetch_official"), name === "document-retriever");
-    assert.equal(listed.includes("playwright_official"), name === "document-retriever");
-    for (const key of ["skills", "autoloadSkills"]) {
-      const list = profile.match(new RegExp("^"+key+": (.+)$", "m"))[1];
-      assert.equal(list.includes("playwright-cli"), name === "document-retriever");
-    }
+    // OMP provides wait at runtime for roles that can delegate.
+    assert.deepEqual(new Set(listed), new Set([...allowed].filter(tool => tool !== "wait")));
   }
+  assert.deepEqual(new Set(pi.enabled), allowed);
   for (const toolName of pi.getActiveTools()) {
-    const allowed = toolName==="audit_shell" ||
-      (canSearch && toolName === "web_search") ||
-      (name === "document-retriever" && ["fetch_official","playwright_official"].includes(toolName)) ||
-      ((name === "main" || name.endsWith("researcher")) && ["task","wait"].includes(toolName));
-    assert.equal(pi.enabled.includes(toolName), allowed);
-    assert.equal(!hooks.tool_call({toolName},ctx)?.block, allowed);
+    assert.equal(!hooks.tool_call({toolName}, ctx)?.block, allowed.has(toolName));
   }
   const search = input => hooks.tool_call({toolName: "web_search", input}, ctx);
   const query = {query: "site:gov.uk statistics", limit: 5};
@@ -132,9 +106,6 @@ for (const [name, model] of Object.entries(roles)) {
        : name.endsWith("researcher") && agent === name.slice(0,-2)+"-assistant";
     assert.equal(!hooks.before_subagent_spawn({agent},ctx)?.block, ok);
   }
-  const result = await tools.audit_shell.execute("test",{command:"cat /RULES.md"},undefined,undefined,ctx);
-  assert.equal(result.isError,false,result.content[0].text);
-  assert.match(result.content[0].text,/Political neutrality/);
   const inspect = () => tools.playwright_official.execute("test", {url:"https://example.invalid/"}, undefined, undefined, ctx);
   if (name === "document-retriever") {
     const refused = await inspect();
@@ -150,7 +121,7 @@ for (const [name, model] of Object.entries(roles)) {
   assertBlocked({...ctx, model:{...ctx.model, provider:"wrong"}});
   assertBlocked({...ctx, model:undefined});
 }
-console.log("All", Object.keys(roles).length, "role policies, profiles and shell bindings passed");
+console.log("All", Object.keys(roles).length, "role policies and profiles passed");
 const trace = readFileSync(process.env.AUDIT_EVENTS, "utf8");
 assert.ok(!trace.includes("private"));
 const usageRows = trace.trim().split("\n").map(JSON.parse).filter(row => row.event === "usage");

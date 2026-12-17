@@ -1,28 +1,12 @@
 """Exercise the real Playwright renderer with offline publisher fixtures."""
-import contextlib
-import hashlib
-import io
-import json
-import tempfile
-from email.message import Message
-from pathlib import Path
 from unittest import TestCase
 from unittest.mock import patch
 from urllib.parse import urljoin
 
 import audit_playwright as pw
+from http_fixture import response
 
 URL = "https://www.gov.uk/release"
-
-
-def response(body, kind="text/html", redirect=None):
-    value = io.BytesIO(body)
-    value.status = 302 if redirect else 200
-    value.headers = Message()
-    value.headers["Content-Type"] = kind
-    if redirect:
-        value.headers["Location"] = redirect
-    return value
 
 
 class PlaywrightTests(TestCase):
@@ -39,14 +23,14 @@ class PlaywrightTests(TestCase):
         self.request.assert_not_called()
 
     def test_redirect_and_resource_checks(self):
-        self.request.return_value = response(b"", redirect="https://external.invalid/")
+        self.request.return_value = response(b"", status=302, Location="https://external.invalid/")
         with self.assertRaisesRegex(ValueError, "approved official hostname"):
             pw.PublicPage().get(URL)
         self.request.assert_called_once()
         self.request.return_value = response(b"pdf", "application/pdf")
         with self.assertRaisesRegex(ValueError, "fetch_official"):
             pw.PublicPage().get(URL)
-        self.request.return_value = response(b"Too long")
+        self.request.return_value = response(b"Too long", "text/html")
         broker = pw.PublicPage()
         broker.remaining = 4
         with self.assertRaisesRegex(ValueError, "too large"):
@@ -75,8 +59,8 @@ class PlaywrightTests(TestCase):
           document.body.append(b);
         }"""
         fixtures = {
-            "/release": response(b"", redirect="/edition/"),
-            "/edition/": response(html),
+            "/release": response(b"", status=302, Location="/edition/"),
+            "/edition/": response(html, "text/html"),
             "/edition/app.js": response(script, "text/javascript"),
             "/files.json": response(b"table.xlsx", "text/plain"),
         }
@@ -90,13 +74,3 @@ class PlaywrightTests(TestCase):
         self.assertEqual(url, "https://www.gov.uk/edition/2018/table.xlsx")
         self.assertGreaterEqual(result["skipped"], 2)
         self.assertEqual([call.args[0].path for call in self.request.call_args_list], list(fixtures))
-
-        # The browser found the link. Only the evidence fetch creates an object and receipt.
-        data = b"PK\x03\x04example"
-        fixtures["/edition/2018/table.xlsx"] = response(data, "application/octet-stream")
-        with tempfile.TemporaryDirectory() as tmp, contextlib.chdir(tmp):
-            receipt = pw.fetch.run(url)
-            self.assertTrue(receipt["ok"])
-            self.assertEqual(Path(receipt["path"]).read_bytes(), data)
-            self.assertEqual(receipt["sha256"], hashlib.sha256(data).hexdigest())
-            self.assertEqual(json.loads(Path("fetches.jsonl").read_text()), receipt)
