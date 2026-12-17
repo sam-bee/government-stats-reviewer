@@ -27,10 +27,12 @@ assert.match(config, /^  webSearchProviderChoice: true$/m);
 assert.match(config, /^  webKeyless: false$/m);
 assert.match(config, /^    web: \[\]$/m);
 const astra = "openai-codex/gpt-6.3-astra";
-const neon = "google-ai-ultra/gemini-4-neon";
+assert.doesNotMatch(config, /google|gemini/i);
 const flash = "deepseek/deepseek-flash";
 const roles = {main:astra,reviewer:flash,"document-retriever":flash};
-const teams = {alpha:astra, bravo:neon, charlie:flash, delta:neon, echo:astra};
+const teams = {alpha:astra, charlie:flash};
+const guides = ["audit-public-statistics", "reconstruct-rates", "detect-mixed-periods",
+  "trace-discrepancies", "test-population-rules", "audit-revisions", "check-narrative-claims"];
 const lead = readFileSync(".omp/AGENTS.md", "utf8");
 const rules = readFileSync("RULES.md", "utf8");
 const reviewer = readFileSync(".omp/agents/reviewer.md", "utf8");
@@ -39,6 +41,7 @@ assert.ok(lead.includes("/review/output/review.md"));
 const visible = text => text.replace(/^model: .*$/gm, "");
 const identities = /openai|gemini|google-ai-ultra|deepseek|gpt-6|astra|neon/i;
 assert.doesNotMatch(lead + rules + visible(reviewer), identities);
+assert.doesNotMatch(lead + rules + reviewer, /\b(bravo|delta|echo)\b/i);
 assert.doesNotMatch(rules, /reconstruct-rates|detect-mixed-periods|trace-discrepancies/);
 assert.match(config, /^  maxConcurrency: 6$/m);
 assert.match(config, /^  perCallModel: "off"$/m);
@@ -55,7 +58,7 @@ assert.deepEqual(readdirSync(".omp/agents").filter(f => f.endsWith(".md")).sort(
 function context(name, model) {
   const [provider, id] = model.split("/");
   return {agent:{name, id:name, kind:name==="main" ? "main":"sub"}, model:{provider,id},
-    cwd:process.cwd(), skills:name.startsWith("echo-") ? [] : [{name:"example"}]};
+    cwd:process.cwd(), skills:[{name:"example"}]};
 }
 function assertBlocked(ctx) {
   let aborted = false;
@@ -66,6 +69,9 @@ function assertBlocked(ctx) {
   assert.ok(hooks.tool_call({toolName:"web_search"},ctx).block);
 }
 const unassigned = ["task", "openai-researcher", "gemini-researcher", "deepseek-research-assistant"];
+for (const team of ["bravo", "delta", "echo"]) {
+  unassigned.push(team+"-researcher", team+"-research-assistant");
+}
 for (const name of unassigned) assertBlocked(context(name, astra));
 for (const [name, model] of Object.entries(roles)) {
   const ctx = context(name, model);
@@ -82,13 +88,8 @@ for (const [name, model] of Object.entries(roles)) {
       assert.ok(profile.split("---")[2].includes(assistant));
       assert.match(profile, /research-outcomes\/final\.md/);
     } else assert.doesNotMatch(profile, /^spawns:/m);
-    if (name.startsWith("echo-")) {
-      assert.match(profile, /^skills: \[\]$/m);
-      assert.match(profile, /^autoloadSkills: \[\]$/m);
-      assert.doesNotMatch(profile, /\/skills\//);
-      assertBlocked({...ctx, skills:[{name:"unexpected"}]});
-      assertBlocked({...ctx, skills:undefined});
-    } else if (name !== "document-retriever") {
+    if (name !== "document-retriever") {
+      assert.equal(profile.match(/^skills: (.+)$/m)[1], "[" + guides.join(", ") + "]");
       assert.match(profile, /^autoloadSkills: \[audit-public-statistics\]$/m);
     }
     const listed = profile.match(/^tools: (.+)$/m)[1].split(/,\s*/);
@@ -142,7 +143,7 @@ for (const [name, model] of Object.entries(roles)) {
   assertBlocked({...ctx, model:{...ctx.model, provider:"wrong"}});
   assertBlocked({...ctx, model:undefined});
 }
-console.log("All 13 role policies, profiles and shell bindings passed");
+console.log("All", Object.keys(roles).length, "role policies, profiles and shell bindings passed");
 const trace = readFileSync(process.env.AUDIT_EVENTS, "utf8");
 assert.ok(!trace.includes("private"));
 const usageRows = trace.trim().split("\n").map(JSON.parse).filter(row => row.event === "usage");

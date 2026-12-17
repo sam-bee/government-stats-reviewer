@@ -1,5 +1,5 @@
 # Credentials stay in OMP's login store or local environment.
-modelProviderOrder: [openai-codex, openai, google-ai-ultra, google, deepseek]
+modelProviderOrder: [openai-codex, openai, deepseek]
 modelRoles:
   default: openai-codex/gpt-6.3-astra:high
   web: web/brave

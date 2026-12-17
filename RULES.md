@@ -30,7 +30,7 @@ defined test. Missing evidence or a failed reproduction is inconclusive.
 
 ## Team identities
 
-Use Alpha, Bravo, Charlie, Delta and Echo as team names. Keep model and provider identities and
+Use Alpha and Charlie as team names. Keep model and provider identities and
 team-specific instructions out of the brief, assignments, filenames, scripts, notes, reports and handoffs. Use neutral
 check IDs. Before handing off, check for identifying signatures or copied task metadata. Preserve original
 sources, citations and the details needed to reproduce the work.
@@ -50,13 +50,13 @@ Limit terminal output to relevant excerpts. Prefer reproducible scripts to long 
 
 | Role | Writable | Additional read access |
 |---|---|---|
-| Lead | /work for summary and log, /brief for common inputs | /alpha, /bravo, /charlie, /delta, /echo, /review |
+| Lead | /work for summary and log, /brief for common inputs | /alpha, /charlie, /review |
 | Document Retriever | /work for catalogue, fetch_official for original downloads | /sources, playwright_official for interactive pages |
 | Researchers and their assistants | /work for their team only | Their team's existing work |
-| Reviewer | /work for drafts and checks, /output for review.md only | /alpha, /bravo, /charlie, /delta, /echo |
+| Reviewer | /work for drafts and checks, /output for review.md only | /alpha, /charlie |
 
 All roles read /brief and /sources. /sources/catalogue is the Retriever's /work. A team's /work appears as
-/alpha, /bravo, /charlie, /delta or /echo to the Lead and Reviewer. The Lead reads the final review at
+/alpha or /charlie to the Lead and Reviewer. The Lead reads the final review at
 /review/output/review.md and supporting files under /review/work/.
 In reports use paths relative to your team root, plus /sources paths and receipt hashes. Keep distinct outputs
 per task. Each team owns its ledger and final report. No agent should change the harness or run Git operations.

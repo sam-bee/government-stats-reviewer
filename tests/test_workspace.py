@@ -4,9 +4,9 @@ import subprocess
 import tempfile
 import unittest
 
-from workspace import ROOT, ROLE_WORK, TEAMS, SOURCES, BRIEF
+from workspace import ROOT, ROLE_WORK, TEAMS, SOURCES, BRIEF, ROSTER
 
-ALIASES = ("alpha", "bravo", "charlie", "delta", "echo")
+ALIASES = ("alpha", "charlie")
 
 
 class Boundaries(unittest.TestCase):
@@ -32,7 +32,8 @@ class Boundaries(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stderr)
 
     def test_layout(self):
-        expected = {name: f"{i:02}-{name}-research" for i, name in enumerate(ALIASES, 2)}
+        self.assertEqual(ROSTER["defaultContent"], "research-content-two-teams")
+        expected = {"alpha": "02-alpha-research", "charlie": "04-charlie-research"}
         self.assertEqual(TEAMS, expected)
         roles = {"main": "08-lead-summary", "reviewer": "07-review/work",
                  "document-retriever": "01-raw-official-documents/catalogue"}
@@ -48,18 +49,21 @@ class Boundaries(unittest.TestCase):
 
     def test_preserve_prior_run(self):
         old = self.content/"previous"
-        (old/"02-other-research").mkdir(parents=True)
+        (old/"06-echo-research").mkdir(parents=True)
         proc = subprocess.run(self.runner + ["prepare"], env=dict(self.env, AUDIT_CONTENT_DIR=str(old)),
                               text=True, capture_output=True)
         self.assertNotEqual(proc.returncode, 0)
         self.assertIn("fresh AUDIT_CONTENT_DIR", proc.stderr)
-        self.assertEqual(list(old.iterdir()), [old/"02-other-research"])
+        self.assertEqual(list(old.iterdir()), [old/"06-echo-research"])
 
     def test_shared_mounts_and_own_writes(self):
         for name, folder in ROLE_WORK.items():
             with self.subTest(name=name):
-                skills = ("test ! -e /skills" if name.startswith("echo-") else
-                          "test -r /skills/audit-public-statistics/SKILL.md\ntest ! -w /skills")
+                skills = """test ! -w /skills
+for guide in audit-public-statistics reconstruct-rates detect-mixed-periods trace-discrepancies \
+             test-population-rules audit-revisions check-narrative-claims; do
+    test -r "/skills/$guide/SKILL.md"
+done"""
                 output = "test -w /output" if name == "reviewer" else "test ! -e /output"
                 guide = ("test -r /skills/playwright-cli/SKILL.md" if name == "document-retriever"
                          else "test ! -e /skills/playwright-cli")
@@ -95,7 +99,7 @@ echo ok > /work/example
                     self.ok(role, """
 test ! -w /brief/README.md
 test ! -e /review
-for alias in alpha bravo charlie delta echo; do
+for alias in alpha charlie; do
     test ! -e /"$alias"
     ln -sf /"$alias"/secret /work/link
     test ! -r /work/link
@@ -116,7 +120,7 @@ test ! -w /review/work/verify.txt
 """)
         self.ok("reviewer", "test ! -w /brief/README.md\ntest ! -e /review")
         self.assertNotEqual(self.call("alpha-researcher", "echo bad > /sources/source").returncode, 0)
-        self.assertNotEqual(self.call("delta-research-assistant", "cat /bravo/secret").returncode, 0)
+        self.assertNotEqual(self.call("charlie-research-assistant", "cat /alpha/secret").returncode, 0)
 
     def test_assistants_share_only_their_own_workspace(self):
         for name in ALIASES:
@@ -138,7 +142,7 @@ test ! -w /review/work/verify.txt
         self.assertIn("Action unavailable", denied.stderr)
         source = self.content / SOURCES
         source.rename(self.content / "saved")
-        source.symlink_to(self.content / TEAMS["bravo"])
+        source.symlink_to(self.content / TEAMS["charlie"])
         self.assertNotEqual(self.call("alpha-researcher", "true").returncode, 0)
         proc = subprocess.run(self.runner + ["prepare"], env=self.env, capture_output=True)
         self.assertNotEqual(proc.returncode, 0)
