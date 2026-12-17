@@ -53,6 +53,13 @@ def usage_summary(rows):
 
 
 def check(content, trace, *, usage_rows=None):
+    beginning = yield from check_events(trace, usage_rows)
+    if beginning is not None:
+        yield from check_files(content, beginning)
+
+
+def check_events(trace, usage_rows=None):
+    """Yield event issues and return the first Lead start time for file checks."""
     researchers = [f"{name}-researcher" for name in TEAMS]
     starts = Counter()
     beginning = None
@@ -86,6 +93,11 @@ def check(content, trace, *, usage_rows=None):
             yield f"Missing stage for {role} ({starts[role]}/{minimum} starts)"
         elif role in researchers and reviewed is not None and reviewed[role] < minimum:
             yield f"Review started before the second pass for {role}"
+    return beginning
+
+
+def check_files(content, beginning):
+    """Check the handoff files against the start time of this investigation."""
     content = content.resolve()
     for name in artefacts():
         path = content / name

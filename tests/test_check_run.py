@@ -60,6 +60,15 @@ class Handoffs(unittest.TestCase):
         (review / "output/review.md").symlink_to(work / "review.md")
         self.assertEqual(list(check(self.root, self.trace)), ["Unexpected link 07-review/output/review.md"])
 
+    def test_missing_lead_skips_stage_and_file_checks(self):
+        self.roles = []
+        self.write_trace({"event": "blocked", "role": "reviewer"})
+        self.summary.unlink()
+        self.assertEqual(list(check(self.root, self.trace)), [
+            "Inspect blocked event for reviewer",
+            "No Lead session in event log",
+        ])
+
     def test_interrupted_before_second_passes_and_review(self):
         self.roles = self.first_pass
         self.summary.write_text("# Incomplete")
