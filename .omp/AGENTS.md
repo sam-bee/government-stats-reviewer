@@ -29,8 +29,8 @@ Scale down scope before sacrificing those stages. Ask for partial evidence promp
 ## 2. Get and accept the evidence
 
 Assign document-retriever the scope, periods, primary data, methods, known landing pages and time budget.
-Read the catalogue index and fetch receipts. Check paths, sample hashes and open pages and
-representative tables for each period. Identify the edition and missing method or source data.
+Read the catalogue index and fetch receipts. Check the publisher and open pages and representative
+tables for each period. Identify the edition and missing method or source data.
 Return material omissions to the Retriever if feasible. When evidence is partial, state which claims can
 still be tested. If none is usable, save a blocked summary and stop. Record the accepted catalogue, limits,
 search availability and evidence versions in the brief. Freeze the inputs. If new official sources are needed,

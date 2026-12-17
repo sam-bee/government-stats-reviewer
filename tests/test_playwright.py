@@ -14,7 +14,7 @@ class PlaywrightTests(TestCase):
         self.request = self.enterContext(patch.object(pw.fetch, "request"))
 
     def test_invalid_inputs_never_reach_network(self):
-        for url in ("http://www.gov.uk/", "https://example.invalid/", URL + "?token=private"):
+        for url in ("http://www.gov.uk/", "https://localhost/", URL + "?token=private"):
             with self.assertRaises(ValueError):
                 pw.snapshot(url)
         for steps in ([{"name": "x", "script": "x"}], [{"name":"x"}]*5, "click"):
@@ -23,8 +23,8 @@ class PlaywrightTests(TestCase):
         self.request.assert_not_called()
 
     def test_redirect_and_resource_checks(self):
-        self.request.return_value = response(b"", status=302, Location="https://external.invalid/")
-        with self.assertRaisesRegex(ValueError, "approved official hostname"):
+        self.request.return_value = response(b"", status=302, Location="http://files.example.org/")
+        with self.assertRaisesRegex(ValueError, "HTTPS hostname"):
             pw.PublicPage().get(URL)
         self.request.assert_called_once()
         self.request.return_value = response(b"pdf", "application/pdf")
@@ -40,8 +40,7 @@ class PlaywrightTests(TestCase):
         html = b"""
         <html><body>
           <label>Year<select onchange="show()"><option>Choose</option><option>2018</option></select></label>
-          <script src="https://external.invalid/example.js"></script>
-          <script src="app.js"></script>
+          <script src="https://cdn.example.org/app.js"></script>
         </body></html>"""
         script = b"""
         fetch('/submit', {method:'POST',body:'no'}).catch(()=>{});
@@ -61,7 +60,7 @@ class PlaywrightTests(TestCase):
         fixtures = {
             "/release": response(b"", status=302, Location="/edition/"),
             "/edition/": response(html, "text/html"),
-            "/edition/app.js": response(script, "text/javascript"),
+            "/app.js": response(script, "text/javascript"),
             "/files.json": response(b"table.xlsx", "text/plain"),
         }
         self.request.side_effect = lambda url: fixtures[url.path]
@@ -72,5 +71,6 @@ class PlaywrightTests(TestCase):
         link = result["snapshot"].split("/url: ")[1].splitlines()[0]
         url = urljoin(result["base"], link)
         self.assertEqual(url, "https://www.gov.uk/edition/2018/table.xlsx")
-        self.assertGreaterEqual(result["skipped"], 2)
+        self.assertGreaterEqual(result["skipped"], 1)
+        self.assertEqual(self.request.call_args_list[2].args[0].hostname, "cdn.example.org")
         self.assertEqual([call.args[0].path for call in self.request.call_args_list], list(fixtures))

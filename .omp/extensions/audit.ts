@@ -102,7 +102,7 @@ export default function audit(pi) {
   });
   pi.registerTool({
     name: "fetch_official", label: "Retrieve official publication", loadMode: "essential", hidden: true,
-    description: "Retriever only. Download one public UK government HTTPS URL to /sources. Returns a JSON receipt with path relative to /sources. Handles HTML pages, data and document files.",
+    description: "Retriever only. Save an official publication from a public HTTPS URL to /sources. The receipt records the requested and final URLs, path, time, byte count and SHA-256.",
     parameters: z.object({url: z.string()}),
     execute: (_id, args, signal, _update, ctx) => invoke(ctx, "fetch_official", args.url, signal),
   });

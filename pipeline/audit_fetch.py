@@ -1,4 +1,4 @@
-"""Download one public official URL into an exclusive raw cache. Run from that cache."""
+"""Save a public HTTPS response and its provenance. Run from the raw cache."""
 import contextlib
 import datetime as dt
 import hashlib
@@ -15,7 +15,6 @@ import sys
 import tempfile
 from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
 
-DOMAINS = ("gov.uk", "gov.scot", "gov.wales", "parliament.uk", "nhs.uk", "statistics.gov.scot")
 MAX_BYTES = 180 * 1024 * 1024
 MAX_REDIRECTS = 6
 FILE = re.compile(r"\.(?:pdf|csv|tsv|xlsx?|xlsm|ods|odt|docx?|zip|gz|json|xml|parquet|pptx?)$", re.I)
@@ -29,8 +28,6 @@ def checked(url):
     u = urlsplit(url)
     if u.scheme != "https" or not re.fullmatch(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}(?::443)?", u.netloc, re.I):
         raise ValueError("expected an HTTPS hostname without credentials or custom port")
-    if not any(u.hostname == domain or u.hostname.endswith("." + domain) for domain in DOMAINS):
-        raise ValueError("not an approved official hostname")
     if SECRET.search(unquote(u.query)):
         raise ValueError("credential-bearing links are not accepted")
     return u._replace(fragment="")
@@ -41,7 +38,8 @@ def public_socket(address, timeout, source_address=None):
     answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     for _, _, _, _, addr in answers:
         ip = ipaddress.ip_address(addr[0])
-        if not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_private:
+        if (not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_private
+                or (ip.version == 6 and ip.is_site_local)):
             raise ValueError("non-public destination")
     # Dial a validated numeric address. HTTPSConnection retains the original name for TLS.
     last = OSError("no address")
@@ -103,11 +101,9 @@ def preserve(response, info, folder):
         try:
             os.link(tmp, target, dst_dir_fd=folder, follow_symlinks=False)
         except FileExistsError:
-            # Only reuse an intact regular file. Never follow symlinks or write over an object.
-            with os.fdopen(os.open(target, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder), "rb") as old:
-                st = os.fstat(old.fileno())
-                if not stat.S_ISREG(st.st_mode) or st.st_size != size or hashlib.file_digest(old, "sha256").hexdigest() != sha:
-                    raise ValueError("invalid existing object")
+            # Reuse the stored path without reading it again. The Reviewer checks it at the end.
+            if not stat.S_ISREG(os.stat(target, dir_fd=folder, follow_symlinks=False).st_mode):
+                raise ValueError("invalid existing object")
             duplicate = True
         info.update(path="objects/" + target, sha256=sha, size=size, duplicate=duplicate, html=html)
     finally:

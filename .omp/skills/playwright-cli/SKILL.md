@@ -25,7 +25,7 @@ It runs the Playwright engine from the installed CLI package. The shell stays of
    ```
 
 3. Resolve relative links against the returned `base` URL. Check the period and edition. Pass the
-   full URL as `url` to `fetch_official` and verify the saved bytes. Record the page, controls used,
+   full URL as `url` to `fetch_official`. Record the page, controls used,
    retrieval time and receipt in the catalogue. A snapshot alone cannot establish a finding.
 
 Use only public navigation controls. Do not sign in, submit forms or send private information.

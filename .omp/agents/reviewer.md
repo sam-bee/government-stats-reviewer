@@ -32,5 +32,15 @@ better supported and why, or what evidence is still needed. Identify shared assu
 errors. Check claims against their own exception counts, actual populations, revisions and rounding.
 Rate the observation separately from inferred cause or impact. A reproduced discrepancy cannot alone
 confirm either. Challenge unwarranted severity or confidence. Include supported negatives and untested areas.
-Recommend which claims are ready for human verification and which should be withheld. Return a short
-summary and the Lead's path to the report. Do not alter any submission or delegate.
+Recommend which claims are ready for human verification and which should be withheld.
+
+Just before finishing the review, check each distinct download once against its receipt. Skip
+this if no download succeeded or the check was already recorded. Use audit_shell to run
+
+```bash
+set -o pipefail
+cd /sources && jq -r 'select(.ok) | "\(.sha256)  \(.path)"' fetches.jsonl | sort -u | sha256sum --check --quiet
+```
+
+Note the result in the review. Flag missing or changed sources and any affected claims.
+Return a short summary and the Lead's path to the report. Do not alter any submission or delegate.

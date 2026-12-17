@@ -25,7 +25,7 @@ class RetrievalTests(unittest.TestCase):
     def test_rejects_unsafe_urls_before_io(self):
         for url in ("http://www.gov.uk/x", URL + "\r\nX", "https://www.gov.uk@external.uk/",
                     "https://name:private@www.gov.uk/", "https://www.gov.uk:444/data",
-                    "https://evilgov.uk", "https://gov.uk.external.com", "https://localhost/",
+                    "https://localhost/",
                     "https://[::1]/", "https://127.0.0.1/", URL + "?token=private"):
             with self.subTest(url=url):
                 self.assertFalse(fetch.run(url)["ok"])
@@ -36,7 +36,8 @@ class RetrievalTests(unittest.TestCase):
         def answer(ip):
             return (0, 0, 0, "", (ip, 443))
         with patch.object(fetch.socket, "getaddrinfo") as resolve, patch.object(fetch.socket, "create_connection") as dial:
-            for ip in ("127.0.0.1", "::1", "10.0.0.1", "169.254.169.254", "224.1.1.1", "198.51.100.1", "100.64.0.1", "fc00::1"):
+            for ip in ("127.0.0.1", "::1", "10.0.0.1", "169.254.169.254", "224.1.1.1",
+                       "198.51.100.1", "100.64.0.1", "fc00::1", "fec0::1"):
                 resolve.return_value = [answer("1.1.1.1"), answer(ip)]
                 with self.assertRaises(ValueError):
                     fetch.public_socket(("www.gov.uk", 443), 2)
@@ -47,23 +48,24 @@ class RetrievalTests(unittest.TestCase):
 
     def test_redirect_is_validated_each_time(self):
         self.network.side_effect = [response(b"", status=302, Location="/next"),
-                                    response(b"", status=301, Location="//disallowed.invalid/path")]
+                                    response(b"", status=301, Location="http://files.example.org/path")]
         item = fetch.run(URL)
         self.assertFalse(item["ok"])
         self.assertEqual(item["final_url"], "https://www.ons.gov.uk/next")
         self.assertEqual(self.network.call_count, 2)
 
     def test_bytes_metadata_dedup_and_versioning(self):
-        self.network.side_effect = [response(b"", status=302, Location="https://www.gov.uk/result.xlsx"),
+        self.network.side_effect = [response(b"", status=302, Location="https://files.example.org/result.xlsx"),
                                     response(BINARY, Content_Disposition='attachment; filename="../../result.xlsx"'),
                                     response(BINARY), response(b"new bytes")]
-        a, b, c = fetch.run(URL), fetch.run("https://www.gov.scot/copy"), fetch.run(URL)
+        a, b, c = fetch.run(URL), fetch.run("https://publisher.example.edu/copy"), fetch.run(URL)
         self.assertTrue(a["ok"])
         self.assertEqual(a["sha256"], hashlib.sha256(BINARY).hexdigest())
         self.assertEqual(a["size"], len(BINARY))
         self.assertEqual(a["name"], "result.xlsx")
         self.assertEqual(a["url"], URL)
-        self.assertEqual(a["final_url"], "https://www.gov.uk/result.xlsx")
+        self.assertEqual(a["final_url"], "https://files.example.org/result.xlsx")
+        self.assertEqual(b["url"], "https://publisher.example.edu/copy")
         self.assertEqual(a["path"], b["path"])
         self.assertTrue(b["duplicate"])
         self.assertNotEqual(a["path"], c["path"])

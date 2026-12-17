@@ -106,11 +106,11 @@ for (const [name, model] of Object.entries(roles)) {
        : name.endsWith("researcher") && agent === name.slice(0,-2)+"-assistant";
     assert.equal(!hooks.before_subagent_spawn({agent},ctx)?.block, ok);
   }
-  const inspect = () => tools.playwright_official.execute("test", {url:"https://example.invalid/"}, undefined, undefined, ctx);
+  const inspect = () => tools.playwright_official.execute("test", {url:"http://example.invalid/"}, undefined, undefined, ctx);
   if (name === "document-retriever") {
     const refused = await inspect();
     assert.ok(refused.isError);
-    assert.match(refused.content[0].text, /not an approved official hostname/);
+    assert.match(refused.content[0].text, /HTTPS hostname/);
   } else assert.throws(inspect, /unavailable/);
   assert.equal(hooks.before_provider_request({},ctx),undefined);
   const usage = {input:12, cacheRead:20, cacheWrite:0, output:8, totalTokens:40, reasoningTokens:3};

@@ -38,13 +38,12 @@ For each period seek the published claim, source tables, field definitions, deno
 applicable, contemporaneous methodology and any correction notices. Mark retrospective series separately.
 Record missing originals explicitly when only later versions survive.
 
-Preserve the exact public response bytes in the assigned source directory. Use a fresh temporary path, check
-the final URL, HTTP status, file signature and structure, then calculate SHA-256 and byte size before filing.
-A successful HTTP response may contain a login page or error. Never execute scripts or macros from
-saved evidence. Preserve a workbook or archive intact. Perform any conversions on copies outside the source collection.
+Use fetch_official to preserve originals. Check the final URL and inspect the content. A successful
+response may contain a login page or error. Never execute scripts or macros from saved evidence.
+Perform conversions on copies outside the source collection.
 
-Record publisher, title, reference period, geography, edition, release and update dates, landing page, requested
-and final download URLs, UTC retrieval time, relative file path, byte count and SHA-256 in the agreed manifest.
+Record publisher, title, reference period, geography, edition, release and update dates and landing page.
+Link each entry to the automatic download receipt.
 Retain failure reasons and any duplicate or superseded relationships. Exclude secrets and private URLs.
 
 Return to the Lead a coverage table by period with paths to claims, data and methods, version caveats, gaps

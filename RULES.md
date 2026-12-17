@@ -45,8 +45,9 @@ Everyone can read /brief/README.md, /sources, /RULES.md and any mounted /skills.
 | Researcher and assistants | Their own team's /work | Lead and Reviewer see /alpha and /charlie |
 | Reviewer | /work/draft.md and checks in /work, only review.md in /output | Lead sees /review/work/ and /review/output/review.md |
 
-Only the Retriever downloads originals. fetch_official saves them in /sources/objects and appends
-receipts with URL, time, size and SHA-256 to /sources/fetches.jsonl.
+Only the Retriever downloads originals. fetch_official saves them in /sources/objects and records
+the requested and final URLs, path, time, size and SHA-256 in /sources/fetches.jsonl.
+Leave hash verification to the Reviewer for one pass at the end.
 The Reviewer keeps extracts, scripts, calculations, logs and notes in /work and links to them
 from /output/review.md using relative links such as `[Verification](../work/verify.py)`.
 
@@ -66,7 +67,7 @@ The Researcher alone edits the ledger, draft and final. Use a unique ID per chec
   script outputs including redirected stdout. Keep cited evidence stable.
 
 Use only concise Markdown in research-outcomes/. Give team-relative paths and relative links to
-scripts and evidence. Cite /sources by receipt, hash and precise location. All roles check files
+scripts and evidence. Cite /sources by receipt and precise location. All roles check files
 and links before handoff.
 
 ## Delegation

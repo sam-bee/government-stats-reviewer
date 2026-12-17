@@ -46,8 +46,8 @@ Before a new investigation, preserve completed and incomplete work in the separa
 `../research-outcomes/YYYY-MM-DD/HHMMSSZ-topic/research-content/` archive using UTC.
 Preserve briefs, plans, source receipts, tools, evidence, reviews and Lead corrections.
 File later comparisons and replay code under their assessment date. Keep original downloads,
-sessions and traces in a private backup. Verify checksums and the archive push before
-clearing the live contents. Follow the workspace archiving instructions when available.
+sessions and traces in a private backup. Confirm the backup is complete and the archive push
+succeeded before clearing the live contents. Follow the workspace archiving instructions when available.
 
 ## Version control
 
