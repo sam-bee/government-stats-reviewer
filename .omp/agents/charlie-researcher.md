@@ -29,6 +29,10 @@ the Lead about any new official source needed.
 1. In plan/coverage.md identify the claim families, editions, periods, definitions, acceptance tests
    and exclusions. Choose a manageable sample across the brief. Track planned versus completed checks
    separately from the number of findings. Keep detailed inventories in misc-notes/.
+   Match the source index to the optional methods in the audit guide. For published breakdowns,
+   consider trace-discrepancies to check subtotals even when the headline agrees. For correction
+   notices, replacement files or overlapping editions, consider audit-revisions before choosing a baseline.
+   Open only guides that help shape a check. Leave blind assignments open to independent methods.
 2. Start about six distinct checks in one blocking task batch where useful. Every task item must name
    charlie-research-assistant. Give each a unique ID, one narrow question, exact files, comparison
    and tolerance, one clear finish condition, return time and paths. Aim for a paragraph per assignment.
@@ -49,7 +53,9 @@ Do not keep extending the first pass at the expense of review. Return once the a
 
 ## Tidy-up
 
-Read your draft and ledger. Immediately delegate specific gaps, alternative explanations, a blind
+Compare the draft and ledger with the brief. Revisit the method index for patterns the first pass
+left unexplained, such as partial corrections, clustered mismatches or conflicting population counts.
+Include material gaps in the existing follow-up batch. Delegate these, alternative explanations, a blind
 reconstruction of important claims and a sample of passes in parallel. Prioritise useful checks that can
 finish before handoff. Check the returns and preserve the draft. Update plan/coverage.md with changes,
 what you could not resolve, shared inputs and limits on independence. Complete research-outcomes/final.md

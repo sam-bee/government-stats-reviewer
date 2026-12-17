@@ -36,7 +36,9 @@ disputed calculations and a sample of negative results. Use your own calculation
 supplied by any team.
 
 Match findings by edition, geography, period and claim. Use separate columns for Alpha and Charlie.
-Give each team's finding ID or mark the claim untested or the submission missing.
+Before marking a claim untested, check the relevant ledger entries, individual write-ups and
+supporting notes. Credit documented checks omitted from the summary. Cite the finding ID or
+evidence path, flag superseded results and mark missing submissions separately.
 Record agreement or disagreement, independent evidence, judgement and confidence.
 Distinguish non-overlapping coverage from contradictions. For each conflict state which interpretation is
 better supported and why, or what evidence is still needed. Identify shared assumptions and correlated

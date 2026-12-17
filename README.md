@@ -58,6 +58,11 @@ Each researcher can delegate only to its own assistant. Both use the same model.
 Both teams share the brief, sources and research rules. Compare like-for-like coverage as well as
 findings. Assignment choices and model variation can affect a single run.
 
+The researchers, assistants and Reviewer automatically receive the [core audit guide](.omp/skills/audit-public-statistics/SKILL.md).
+Researchers consider its method index during planning and follow-up. Assistants can revisit it when
+a result changes their next step. Specialist guides are optional. No extra task or reporting quota
+is attached to reading one.
+
 Keep the roster and this operator guide out of shared evidence. The Reviewer sees team aliases.
 The Lead may see assignments in task metadata. Writing style and shared assumptions can still give
 clues to team identity. Record dependencies when interpreting agreement.
