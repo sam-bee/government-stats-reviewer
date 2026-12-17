@@ -1,18 +1,25 @@
 ---
 name: audit-revisions
-description: Compare revisions and trends when successive editions report the same measure for an overlapping period. Skip if only one edition is available.
+description: Consider revision notices, replacement files, overlapping periods, restated comparisons or a trend that changes with the baseline. Even one release can support a partial check.
 ---
 
 # Audit revisions and trends
 
-Match observations by period, identifier, measure and unit even if rows or columns moved.
-Count additions and removals separately. Isolate changes consistent with rounding or new
-missing value codes. Compare affected records with the scope of any revision notice. Trace
-material changes into totals, commentary or subsequent editions.
+**What was published when?** While planning or when a prior period reappears in a table, pair
+each observation period with its release date and version. Check each relevant notice against the
+actual table, cell and measure it names.
 
-Where the later edition repeats the previous period, calculate the change twice. Hold the
-latest value fixed and subtract each published version of the previous value in turn. If the
-latest figure is 105, the change is −5 from the original 110 and +5 from the revised 100.
+**What changed?** Match editions by period, identifier, measure and unit even if cells moved.
+Count additions and removals separately. Record later minus earlier values, allowing for rounding
+and changes in missing value codes. Compare changes with the scope of any notice. Trace material
+differences into totals and commentary.
 
-Flag reversals or material shifts. Look for documented changes in coverage or definitions.
-If a common basis remains uncertain, leave comparability unresolved.
+**Does the trend depend on the baseline?** Hold the latest figure fixed and repeat the published
+calculation with each baseline. A value of 105 gives −5 against the original 110 and +5 against
+the revised 100. Flag reversals and identify which baselines fit the stated trend. Check coverage
+and definitions before interpreting a shift. If a common basis is uncertain, leave comparability
+unresolved.
+
+**Only the later release?** Check its arithmetic and any corrections it specifies. Distinguish
+reported revisions from changes verified against the original. If neither the old value nor the revision
+amount is available, leave the effect on the trend unresolved.

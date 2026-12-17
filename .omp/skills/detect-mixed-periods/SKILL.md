@@ -1,19 +1,26 @@
 ---
 name: detect-mixed-periods
-description: Use when records may contain stale values or mix reporting periods. Skip if comparable data cover only one period.
+description: Consider a period mix when mismatches cluster in source order, values fit an adjacent period or a correction resolves only part of a discrepancy. Useful when comparable records span periods.
 ---
 
 # Detect mixed reporting periods
 
-**Which period fits?** Align the whole series by stable identifier, preserving original row numbers.
-Compare the stated period with plausible earlier and later periods on the same records. For each
-candidate, count exact matches, additional matches allowed by rounding and unmatched identifiers.
-Compare signed differences. Mark periods without a comparison series as untested.
+**Which period fits?** Preserve original row numbers and order before filtering or joining.
+Align comparable records by stable keys and check uniqueness. Compare all rows in scope, including
+apparent passes, with the stated period and plausible adjacent periods. For each, count exact
+matches and additional matches allowed by rounding. Compare signed differences.
 
-**Where does the pattern change?** For two candidate periods, mark each comparable value as matching
-the earlier period only, the later only, both or neither. In source order, look for runs and report
-where they switch. Show gaps and exceptions. Matches to both can leave the boundary uncertain.
+**Where does the fit change?** For each alternative, classify rows with both comparisons
+as matching the stated period only, the alternative only, both or neither.
+Count each group. Keep missing returns, suppressed values and unmatched keys separate. Mark
+unavailable comparisons as untested.
 
-**Does the movement fit?** For balances, try adding the independently reported net change to each
-suspected stale value. Compare with the current closing balance. Count reconciliations and inspect
-remaining differences for transfers or adjustments. Even a clear switch leaves its cause open.
+Trace runs in source order, showing gaps and exceptions. Cite exact rows and keys where adjacent
+rows switch between exclusive matches. If ambiguous or missing rows intervene, give the range
+between the last clear match and the next. A match to both cannot locate a switch.
+
+**What explains the pattern?** Check reference dates, reporting lags and legitimate carry-forwards.
+For balances, test whether adding independently reported net movement to the earlier value gives
+the current closing balance. Count reconciliations and check residuals for transfers or adjustments.
+For corrections in scope, compare available editions to identify resolved and remaining gaps.
+Limit conclusions to the fields, periods and editions tested. A switch alone leaves the cause open.

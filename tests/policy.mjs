@@ -33,6 +33,13 @@ const roles = {main:astra,reviewer:flash,"document-retriever":flash};
 const teams = {alpha:astra, charlie:flash};
 const guides = ["audit-public-statistics", "reconstruct-rates", "detect-mixed-periods",
   "trace-discrepancies", "test-population-rules", "audit-revisions", "check-narrative-claims"];
+const core = readFileSync(".omp/skills/audit-public-statistics/SKILL.md", "utf8");
+for (const name of guides) {
+  const guide = readFileSync(join(".omp/skills", name, "SKILL.md"), "utf8");
+  assert.equal(guide.match(/^name: (.+)$/m)[1], name);
+  assert.match(guide, /^description: \S.+$/m);
+  if (name !== "audit-public-statistics") assert.ok(core.includes("`" + name + "`"), name);
+}
 const lead = readFileSync(".omp/AGENTS.md", "utf8");
 const rules = readFileSync("RULES.md", "utf8");
 const reviewer = readFileSync(".omp/agents/reviewer.md", "utf8");
