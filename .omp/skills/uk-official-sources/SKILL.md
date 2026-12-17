@@ -11,10 +11,9 @@ figures. Check the acquisition record before downloading. Flag material ambiguit
 
 ## Find the publisher
 
-Use the configured Brave search tool with public terms only. Start with the topic, period and geography,
-then repeat with the exact series title and terms such as "underlying data", "technical notes", "revisions"
-or "correction". Search neighbouring years if the title changed. If search is unavailable, use official
-indexes directly. A search snippet is a lead. Verify each item on the publisher's site.
+When searching, start with the topic, period and geography, then repeat with the exact series title and
+terms such as "underlying data", "technical notes", "revisions" or "correction". Search neighbouring
+years if the title changed. Verify each item on the publisher's site.
 If the publication page builds its links dynamically, use the Playwright skill to inspect it.
 
 - [GOV.UK research and statistics](https://www.gov.uk/search/research-and-statistics) covers departmental
