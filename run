@@ -8,8 +8,8 @@ if [[ -n ${AUDIT_CONTENT_DIR:-} ]]; then
   exit 1
 fi
 case "${1:-}" in
-  astra|deepseek|mixed) export AUDIT_ARM="$1" ;;
-  *) echo 'Usage: ./run astra|deepseek|mixed [--max-time 110m]' >&2; exit 1 ;;
+  trio|astra|deepseek|mixed) export AUDIT_ARM="$1" ;;
+  *) echo 'Usage: ./run trio|astra|deepseek|mixed [--max-time 110m]' >&2; exit 1 ;;
 esac
 shift
 if (( $# )) && [[ $# != 2 || "$1" != --max-time || ! "${2:-}" =~ ^[1-9][0-9]*m$ ]]; then
@@ -23,6 +23,15 @@ mkdir -p .runtime
 exec 9>.runtime/launch.lock
 flock -n 9 || { echo 'A launch is already active' >&2; exit 1; }
 lead="$(python3 -I pipeline/prepare_run.py "$AUDIT_ARM")"
+if [[ "$AUDIT_ARM" == trio ]]; then
+  # Use OMP's own .env loader and catalogue before creating any run artefacts.
+  nano="$(jq -r '.models.M' pipeline/roster.json)"
+  if ! omp models mistral --no-extensions --extension "$PWD/.omp/extensions/audit.ts" --json |
+      jq -e --arg nano "$nano" 'any(.models[]; .selector == $nano and (.thinking | index("high") != null))' >/dev/null; then
+    echo "Cannot load $nano with high effort. Check MISTRAL_API_KEY in the environment or harness .env." >&2
+    exit 1
+  fi
+fi
 AUDIT_CONTENT_DIR="$(python3 -I pipeline/workspace.py prepare)"
 export AUDIT_CONTENT_DIR
 python3 -I pipeline/workspace.py main shell 'test -r /RULES.md && python -c "import pandas, openpyxl, xlrd, pypdf, bs4"'

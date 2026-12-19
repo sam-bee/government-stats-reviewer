@@ -1,5 +1,5 @@
 # The launcher selects the Lead. The extension assigns all child models from the roster.
-modelProviderOrder: [openai-codex, deepseek]
+modelProviderOrder: [openai-codex, deepseek, mistral]
 retry:
   waitForUsageReset: false
   modelFallback: false

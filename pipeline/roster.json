@@ -3,8 +3,24 @@
   "main": {"folder": "08-lead-summary"},
   "reviewer": {"folder": "07-review"},
   "swarm": {"folder": "02-swarm-research", "slots": ["R1", "R2", "R3", "R4", "R5", "R6"]},
-  "models": {"A": "openai-codex/gpt-6.3-astra", "D": "deepseek/deepseek-flash"},
+  "models": {
+    "A": "openai-codex/gpt-6.3-astra",
+    "D": "deepseek/deepseek-flash",
+    "M": "mistral/mistral-5-nano"
+  },
+  "mistral": {
+    "baseUrl": "https://api.mistral.ai/v1",
+    "api": "openai-completions",
+    "apiKey": "MISTRAL_API_KEY",
+    "models": [{
+      "id": "mistral-5-nano", "name": "Mistral 5 Nano",
+      "reasoning": true, "input": ["text", "image"],
+      "contextWindow": 1048576, "maxTokens": 262144,
+      "cost": {"input": 0.105, "output": 0.30, "cacheRead": 0.0125, "cacheWrite": 0}
+    }]
+  },
   "arms": {
+    "trio":     {"main": "A", "slots": "ADMADM", "reviewer": "D"},
     "astra":    {"main": "A", "slots": "AAAAAA", "reviewer": "A"},
     "deepseek": {"main": "D", "slots": "DDDDDD", "reviewer": "D"},
     "mixed":    {"main": "A", "slots": "ADADAD", "reviewer": "D"}

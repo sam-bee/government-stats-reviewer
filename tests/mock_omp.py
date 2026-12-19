@@ -12,6 +12,8 @@ import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
+NANO = "mistral-5-nano"
+FAKE_KEY = "only-local-test-mistral"
 
 
 class Fixture(BaseHTTPRequestHandler):
@@ -38,6 +40,10 @@ class Fixture(BaseHTTPRequestHandler):
                 tool, args = "audit_shell", dict(command="echo OK > stages.md; echo OK > summary.md")
         elif "audit_board" in tools:
             name = re.search(r"Take part as (R[1-6])", json.dumps(messages))[1].lower()
+            if data["model"] == NANO:
+                self.server.nano.append((name, calls, self.path, data.get("reasoning_effort"),
+                                         self.headers.get("Authorization") == "Bearer " + FAKE_KEY,
+                                         bool(data.get("prompt_cache_key"))))
             key = "test-" + name
             if calls == 0:
                 tool, args = "audit_board", dict(op="claim", key=key, text="Check test fixture")
@@ -67,7 +73,7 @@ class Fixture(BaseHTTPRequestHandler):
         self.wfile.write(b"data: [DONE]\n\n")
 
 
-def run(tmp, server):
+def run(tmp, server, arm):
     home = tmp / "home"
     config = home / ".omp/agent"
     config.mkdir(parents=True)
@@ -89,7 +95,8 @@ def run(tmp, server):
 """)
     roster = code / "pipeline/roster.json"
     original = json.loads(roster.read_text())
-    original["models"] = {"A": "fixture/test-a", "D": "fixture/test-d"}
+    original["models"].update(A="fixture/test-a", D="fixture/test-d")
+    original["mistral"]["baseUrl"] = f"http://127.0.0.1:{server.server_port}/v1"
     roster.write_text(json.dumps(original))
     content = tmp / "research-content"
     for name in ["00-research-brief/README.md", "01-raw-official-documents/catalogue/index.md",
@@ -101,8 +108,17 @@ def run(tmp, server):
     env = dict(HOME=str(home), PATH=os.environ["PATH"], LANG="C.UTF-8", PI_CODING_AGENT_DIR=str(config),
                OMP_SKIP_VERSION_CHECK="1", FIXTURE_KEY="local-test-only", NO_PROXY="127.0.0.1,localhost",
                HTTP_PROXY="http://127.0.0.1:1", HTTPS_PROXY="http://127.0.0.1:1")
-    result = subprocess.run(["./run","mixed","--max-time","1m"],cwd=code,env=env,stdin=subprocess.DEVNULL,
-                            capture_output=True,text=True,timeout=85)
+
+    def launch():
+        return subprocess.run(["./run",arm,"--max-time","1m"],cwd=code,env=env,stdin=subprocess.DEVNULL,
+                              capture_output=True,text=True,timeout=85)
+
+    if arm == "trio":
+        missing = launch()
+        assert missing.returncode and "MISTRAL_API_KEY" in missing.stderr
+        assert not server.observed and not (content/"02-swarm-research").exists()
+        (code/".env").write_text(f"MISTRAL_API_KEY={FAKE_KEY}\n")
+    result = launch()
     logs = list((code/".runtime").glob("*.jsonl"))
     rows = [json.loads(line) for line in logs[0].read_text().splitlines()] if logs else []
     print(result.returncode, result.stderr[-700:],result.stdout[-900:])
@@ -112,6 +128,12 @@ def run(tmp, server):
     print("Nonroutine events", [r for r in rows if r["event"] not in
         ("start","prompt","tool","result","usage","delegate","batch-start","batch-end") or r.get("success") is False][:8])
     assert result.returncode == 0
+    if arm == "trio":
+        assert sorted(server.nano) == [(slot, step, "/v1/chat/completions", "high", True, True)
+                                       for slot in ("r3", "r6") for step in range(4)], server.nano
+        assert FAKE_KEY not in logs[0].read_text()
+    else:
+        assert not server.nano
     assert [(r["event"], r["batch"]) for r in rows if "batch" in r] == [
         ("batch-start", "research"), ("batch-end", "research"),
         ("batch-start", "review"), ("batch-end", "review")]
@@ -121,14 +143,15 @@ def run(tmp, server):
     assert (content/"07-review/output/review.md").exists()
     assert (content/"08-lead-summary/summary.md").exists()
     subprocess.run(["python3", "-I", "pipeline/check_run.py", "--events", str(logs[0])], cwd=code, check=True)
-    print("Real OMP dispatch, prompt, model, board and sandbox smoke test passed")
+    print(arm, "real OMP dispatch, prompt, model, board and sandbox smoke test passed")
 
 
 if __name__ == "__main__":
-    with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as server, tempfile.TemporaryDirectory() as tmp:
-        server.observed = []
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        try:
-            run(Path(tmp),server)
-        finally:
-            server.shutdown()
+    for arm in ("mixed", "trio"):
+        with ThreadingHTTPServer(("127.0.0.1",0),Fixture) as server, tempfile.TemporaryDirectory() as tmp:
+            server.observed, server.nano = [], []
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                run(Path(tmp),server,arm)
+            finally:
+                server.shutdown()

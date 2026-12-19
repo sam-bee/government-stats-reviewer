@@ -92,6 +92,10 @@ export function exhausted(message) {
 }
 
 export default function audit(pi) {
+  // OMP 19.7.0 predates Nano. Scope its catalogue entry to runs that use it.
+  if (assignment?.slots.includes("M") && process.env.MISTRAL_API_KEY?.trim()) {
+    pi.registerProvider("mistral", roster.mistral);
+  }
   const z = pi.zod;
   const stop = process.env.AUDIT_EVENTS && process.env.AUDIT_EVENTS + ".stop";
   const stopped = () => stop && existsSync(stop);
@@ -156,6 +160,7 @@ export default function audit(pi) {
     record(ctx, "usage", {usage, stopReason: message.stopReason, actualModel: message.model,
       actualProvider: message.provider, level: pi.getThinkingLevel()});
     if (exhausted(message)) halt(ctx, "quota-exhausted");
+    else if (message.stopReason === "error" && [401, 403].includes(message.errorStatus)) halt(ctx, "setup-blocked");
     else if (message.stopReason !== "error" && message.provider && message.model &&
       expected(role(ctx)) !== message.provider + "/" + message.model) halt(ctx, "provider-blocked");
   });

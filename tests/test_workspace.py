@@ -14,7 +14,8 @@ class Boundaries(unittest.TestCase):
     def setUp(self):
         tmp = self.enterContext(tempfile.TemporaryDirectory())
         self.content = Path(tmp).resolve() / "research-content"
-        self.env = dict(os.environ, AUDIT_CONTENT_DIR=str(self.content), PRIVATE_TEST="hidden")
+        self.env = dict(os.environ, AUDIT_CONTENT_DIR=str(self.content), PRIVATE_TEST="hidden",
+                        MISTRAL_API_KEY="fixture-only")
         self.runner = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/workspace.py")]
         prepared = subprocess.check_output(self.runner + ["prepare"], env=self.env, text=True)
         self.assertEqual(prepared.strip(), str(self.content))
@@ -86,6 +87,8 @@ for hidden in /home /run/docker.sock /sys/class/net /pipeline /.runtime /openai 
 done
 test -z "${PRIVATE_TEST:-}"
 test -z "${BRAVE_API_KEY:-}"
+test -z "${MISTRAL_API_KEY:-}"
+test -z "${DEEPSEEK_API_KEY:-}"
 python -c 'import socket; assert not any(n != "lo" for i,n in socket.if_nameindex())'
 echo ok > /work/example
 test ! -e /skills/playwright-cli
