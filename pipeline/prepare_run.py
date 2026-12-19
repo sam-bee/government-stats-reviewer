@@ -40,4 +40,4 @@ def validate(root):
 
 if __name__ == "__main__":
     validate(DEFAULT_CONTENT)
-    print(model(sys.argv[1], "main"))
+    print(model("main"))

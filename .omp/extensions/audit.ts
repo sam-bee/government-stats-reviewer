@@ -5,8 +5,6 @@ import { join } from "node:path";
 
 const roster = JSON.parse(readFileSync(join(process.cwd(), "pipeline/roster.json"), "utf8"));
 const slots = roster.swarm.slots;
-const arm = process.env.AUDIT_ARM;
-const assignment = roster.arms[arm];
 
 function role(ctx) {
   if (ctx.agent.kind === "main") return "main";
@@ -15,9 +13,7 @@ function role(ctx) {
 }
 
 function expected(name) {
-  if (!assignment || !name) return;
-  const index = slots.indexOf(name);
-  return roster.models[index < 0 ? assignment[name] : assignment.slots[index]];
+  return roster.models[roster.roles[name]];
 }
 
 function allowed(name) {
@@ -33,7 +29,7 @@ function matches(ctx) {
 function record(ctx, event, more = {}) {
   // No source contents, commands, request payloads or credentials in telemetry.
   if (!process.env.AUDIT_EVENTS) return;
-  const row = {utc: new Date().toISOString(), arm, role: role(ctx) ?? "unknown", id: ctx.agent.id,
+  const row = {utc: new Date().toISOString(), role: role(ctx) ?? "unknown", id: ctx.agent.id,
     parent: ctx.agent.parentId, provider: ctx.model?.provider, model: ctx.model?.id, event, ...more};
   appendFileSync(process.env.AUDIT_EVENTS, JSON.stringify(row) + "\n", {mode: 0o600});
 }
@@ -92,10 +88,9 @@ export function exhausted(message) {
 }
 
 export default function audit(pi) {
-  // OMP 19.7.0 predates Nano. Scope its catalogue entry to runs that use it.
-  if (assignment?.slots.includes("M") && process.env.MISTRAL_API_KEY?.trim()) {
-    pi.registerProvider("mistral", roster.mistral);
-  }
+  // OMP 19.7.0 predates Nano. Register the Studio key only when it is set.
+  const hasKey = Boolean(process.env.MISTRAL_API_KEY?.trim());
+  if (hasKey) pi.registerProvider("mistral", roster.mistral);
   const z = pi.zod;
   const stop = process.env.AUDIT_EVENTS && process.env.AUDIT_EVENTS + ".stop";
   const stopped = () => stop && existsSync(stop);
@@ -137,6 +132,7 @@ export default function audit(pi) {
   });
   pi.on("before_provider_request", (event, ctx) => {
     if (stopped()) { ctx.abort(); return {}; }
+    if (!hasKey) { halt(ctx, "setup-blocked"); return {}; }
     if (!matches(ctx)) { halt(ctx, "provider-blocked"); return {}; }
     if (checked) return;
     const prompt = ctx.getSystemPrompt().join("\n");

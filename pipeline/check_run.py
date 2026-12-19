@@ -57,7 +57,6 @@ def check(content, trace, *, usage_rows=None):
     if not lead:
         yield "No Lead session in event log"
         return
-    arm = lead["arm"]
     starts, prompts, last, responses = {}, set(), {}, Counter()
     for n, row in enumerate(rows):
         event, role = row["event"], row["role"]
@@ -66,7 +65,7 @@ def check(content, trace, *, usage_rows=None):
         if role not in ROLES:
             yield f"Unexpected role {role}"
             continue
-        if (row["arm"] != arm or row.get("provider", "") + "/" + row.get("model", "") != model(arm, role)):
+        if row.get("provider", "") + "/" + row.get("model", "") != model(role):
             yield f"Unexpected assignment for {role}, event {n+1}"
         if event == "start":
             if role in starts:
@@ -95,7 +94,7 @@ def check(content, trace, *, usage_rows=None):
             u = row["usage"]
             if not complete(u) or not u["totalTokens"] or sum(u[k] for k in TOKEN_FIELDS[:-1]) != u["totalTokens"]:
                 yield f"Incomplete or inconsistent usage for {role}, event {n+1}"
-            if row["level"] != "high" or row.get("actualProvider", "") + "/" + row.get("actualModel", "") != model(arm, role):
+            if row["level"] != "high" or row.get("actualProvider", "") + "/" + row.get("actualModel", "") != model(role):
                 yield f"Inspect serving model or effort for {role}, event {n+1}"
             if row.get("stopReason") in ("error", "aborted"):
                 yield f"Inspect {row['stopReason']} for {role}, event {n+1}"

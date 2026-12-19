@@ -32,13 +32,13 @@ class Handoffs(unittest.TestCase):
         for group in [["main"], SLOTS, ["reviewer"]]:
             for event in ("start","prompt","usage"):
                 for role in group:
-                    provider, name = model("mixed", role).split("/")
+                    provider, name = model(role).split("/")
                     tools = ["audit_shell"]
                     if role in SLOTS:
                         tools.append("audit_board")
                     elif role == "main":
                         tools.append("task")
-                    self.rows.append(dict(utc="2020-01-01T00:00:00Z", event=event, arm="mixed", id=role,
+                    self.rows.append(dict(utc="2020-01-01T00:00:00Z", event=event, id=role,
                         parent="main", role=role, provider=provider, model=name, tools=tools, level="high",
                         actualModel=name, actualProvider=provider, accurate=True, stopReason="stop",
                         usage=dict(input=12, cacheRead=20, cacheWrite=0, output=8, totalTokens=40, reasoningTokens=3)))

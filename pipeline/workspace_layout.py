@@ -18,7 +18,5 @@ REVIEW_OUTPUT = f"{REVIEW}/output"
 SUMMARY = ROSTER["main"]["folder"]
 
 
-def model(arm, role):
-    assignment = ROSTER["arms"][arm]
-    key = assignment["slots"][SLOTS.index(role)] if role in SLOTS else assignment[role]
-    return ROSTER["models"][key]
+def model(role):
+    return ROSTER["models"][ROSTER["roles"][role]]

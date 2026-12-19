@@ -2,18 +2,11 @@
 
 Keep operator instructions here. Only the Lead loads [.omp/AGENTS.md](../.omp/AGENTS.md).
 [Shared rules](../RULES.md) and the [research profile](../.omp/agents/researcher.md)
-describe the board. The [roster](../pipeline/roster.json) selects all models. All roles
-use high effort. Preserve existing arm names and assignments because the checker uses
-them to interpret archived traces.
+describe the board. The [roster](../pipeline/roster.json) fixes the assignments.
+OpenAI GPT-6.3 Astra leads and takes R1 and R4. DeepSeek Flash reviews and takes
+R2 and R5. Mistral 5 Nano takes R3 and R6. All eight roles use high effort.
 
-| Arm | R1 through R6 | Lead | Reviewer |
-|---|---|---|---|
-| `trio` | Astra, DeepSeek Flash, Mistral 5 Nano, Astra, DeepSeek Flash, Mistral 5 Nano | Astra | DeepSeek Flash |
-| `mixed` | Astra and DeepSeek Flash alternating, starting with Astra | Astra | DeepSeek Flash |
-| `astra` | All Astra | Astra | Astra |
-| `deepseek` | All DeepSeek Flash | DeepSeek Flash | DeepSeek Flash |
-
-OMP 19.7.0 predates Nano. For `trio`, the extension registers the [Mistral model](https://docs.mistral.ai/models/mistral-5-nano)
+OMP 19.7.0 predates Nano. The extension registers the [Mistral model](https://docs.mistral.ai/models/mistral-5-nano)
 and its [per-million-token prices](https://docs.mistral.ai/inference/pricing) from the
 roster. The launcher checks the OMP catalogue for Nano and high effort before creating
 output directories. This checks local configuration only. API access, credit, rate
@@ -69,8 +62,8 @@ depleted balance. Check exit status, the event checker and the physical reports.
 
 Use Node 22+, Python 3.14 and a working OMP binary. The HTTP and browser fixture tests
 also use the existing Playwright CLI and Chrome. The OMP smoke test uses temporary
-fixtures, a fresh home, dummy keys and a scripted loopback endpoint for both
-`mixed` and `trio`. It checks the missing-key path, Nano routing, effort, cache
+fixtures, a fresh home, dummy keys and a scripted loopback endpoint.
+It checks the missing-key path, fixed role assignments, effort, cache
 key and tool round trips. It sends no real research material to model providers.
 
 ```bash
@@ -81,8 +74,9 @@ python3 -I tests/mock_omp.py
 
 ## Archiving and version control
 
-Follow the workspace instructions beside the checkout. Run the handoff checker with
-the matching --events and --content. Do not rehash during archiving. Preserve negative
+Follow the workspace instructions beside the checkout. Use the checker from the
+harness revision recorded for each run with the matching --events and --content.
+Do not rehash during archiving. Preserve negative
 and incomplete work, private originals and redacted logs. Keep all results and subsequent
 comparisons in research-outcomes. Confirm the archive and push before clearing the live
 contents. Never rename research-content. The swarm harness lives on master.
