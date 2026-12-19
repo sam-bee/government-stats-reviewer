@@ -18,11 +18,23 @@ mkdir -p .runtime
 exec 9>.runtime/launch.lock
 flock -n 9 || { echo 'A launch is already active' >&2; exit 1; }
 lead="$(python3 -I pipeline/prepare_run.py)"
-# Use OMP's own .env loader and catalogue before creating any run artefacts.
-nano="$(jq -r '.models.mistral' pipeline/roster.json)"
-if ! omp models mistral --no-extensions --extension "$PWD/.omp/extensions/audit.ts" --json |
-    jq -e --arg nano "$nano" 'any(.models[]; .selector == $nano and (.thinking | index("high") != null))' >/dev/null; then
-  echo "Cannot load $nano with high effort. Check MISTRAL_API_KEY in the environment or harness .env." >&2
+# Resolve the same Studio key as OMP, including its local credential store.
+if [[ -z ${MISTRAL_API_KEY:-} ]]; then
+  MISTRAL_API_KEY="$(omp token mistral 2>/dev/null)" || MISTRAL_API_KEY=
+  if [[ -z $MISTRAL_API_KEY || $MISTRAL_API_KEY =~ [[:space:]] ]]; then
+    echo "Configure MISTRAL_API_KEY or sign in to Mistral in OMP." >&2
+    exit 1
+  fi
+  export MISTRAL_API_KEY
+fi
+# Verify the exact model and effort combinations before creating either team's files.
+if ! omp models --no-extensions --extension "$PWD/.omp/extensions/audit.ts" --json |
+    jq -e --slurpfile roster pipeline/roster.json '
+      $roster[0] as $r | .models as $catalogue |
+      all($r.roles[]; . as $role |
+        any($catalogue[]; .selector == $r.models[$role.model] and
+          (.thinking | index($role.effort) != null)))' >/dev/null; then
+  echo "Missing a required model or reasoning level. Check OMP and provider credentials." >&2
   exit 1
 fi
 AUDIT_CONTENT_DIR="$(python3 -I pipeline/workspace.py prepare)"
@@ -34,4 +46,4 @@ echo "Trace ${AUDIT_EVENTS##*/}" >&2
 exec omp --trusted-extension "$PWD/.omp/extensions/audit.ts" --tools audit_shell,task \
   --no-lsp --no-title --no-judge --no-spotlight --model "$lead:high" --thinking high \
   --print --max-time "$duration" \
-  'Carry out the complete audit from /brief/README.md now. Follow the Lead workflow in AGENTS.md, using the frozen inputs and one concurrent six-person swarm. Do the review and summary before finishing.'
+  'Carry out the complete audit from /brief/README.md now. Follow the Lead workflow in AGENTS.md, using the frozen inputs and two isolated six-person teams in one concurrent batch. Do the review and summary before finishing.'

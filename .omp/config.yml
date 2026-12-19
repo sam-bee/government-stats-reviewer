@@ -15,7 +15,7 @@ task:
   isolation:
     enabled: false
   maxRecursionDepth: 1
-  maxConcurrency: 6
+  maxConcurrency: 12
   workerThreads: 0
   pendingJobs: block
   speculativeLaunch: false

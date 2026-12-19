@@ -2,21 +2,30 @@
   "defaultContent": "research-content",
   "main": {"folder": "08-lead-summary"},
   "reviewer": {"folder": "07-review"},
-  "swarm": {"folder": "02-swarm-research", "slots": ["R1", "R2", "R3", "R4", "R5", "R6"]},
+  "teams": {
+    "alpha": {"folder": "02-alpha-research", "slots": ["A1", "A2", "A3", "A4", "A5", "A6"]},
+    "charlie": {"folder": "03-charlie-research", "slots": ["C1", "C2", "C3", "C4", "C5", "C6"]}
+  },
   "models": {
     "openai": "openai-codex/gpt-6.3-astra",
     "deepseek": "deepseek/deepseek-flash",
     "mistral": "mistral/mistral-5-nano"
   },
   "roles": {
-    "main": "openai",
-    "R1": "openai",
-    "R2": "deepseek",
-    "R3": "mistral",
-    "R4": "openai",
-    "R5": "deepseek",
-    "R6": "mistral",
-    "reviewer": "deepseek"
+    "main":     {"model": "openai",   "effort": "high"},
+    "A1":       {"model": "openai",   "effort": "high"},
+    "A2":       {"model": "deepseek", "effort": "high"},
+    "A3":       {"model": "mistral",  "effort": "high"},
+    "A4":       {"model": "openai",   "effort": "high"},
+    "A5":       {"model": "deepseek", "effort": "high"},
+    "A6":       {"model": "mistral",  "effort": "high"},
+    "C1":       {"model": "openai",   "effort": "high"},
+    "C2":       {"model": "deepseek", "effort": "max"},
+    "C3":       {"model": "mistral",  "effort": "max"},
+    "C4":       {"model": "openai",   "effort": "high"},
+    "C5":       {"model": "deepseek", "effort": "max"},
+    "C6":       {"model": "mistral",  "effort": "max"},
+    "reviewer": {"model": "deepseek", "effort": "high"}
   },
   "mistral": {
     "baseUrl": "https://api.mistral.ai/v1",
@@ -25,6 +34,7 @@
     "models": [{
       "id": "mistral-5-nano", "name": "Mistral 5 Nano",
       "reasoning": true, "input": ["text", "image"],
+      "thinking": {"mode": "effort", "efforts": ["low", "high", "max"], "defaultLevel": "high", "requiresEffort": true},
       "contextWindow": 1048576, "maxTokens": 262144,
       "cost": {"input": 0.105, "output": 0.30, "cacheRead": 0.0125, "cacheWrite": 0}
     }]

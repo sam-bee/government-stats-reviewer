@@ -6,7 +6,9 @@ import unittest
 
 from workspace import ROOT, SOURCES, BRIEF
 
-TEAMS = {f"R{i}": f"02-swarm-research/R{i}" for i in range(1, 7)}
+TEAMS = {f"{t}{i}": f"{folder}/{t}{i}"
+         for t, folder in [("A", "02-alpha-research"), ("C", "03-charlie-research")]
+         for i in range(1, 7)}
 ROLE_WORK = {"main": "08-lead-summary", "reviewer": "07-review/work", **TEAMS}
 
 
@@ -99,12 +101,20 @@ test ! -e /skills/playwright-cli
     def test_separation(self):
         for role in ROLE_WORK:
             with self.subTest(role=role):
-                self.ok(role, "\n".join(
-                    f'test "$(cat /team/{name}/secret)" = {TEAMS[name]}\ntest ! -w /team/{name}/secret'
-                    for name in TEAMS))
-                self.ok(role, "test ! -w /brief/README.md && test ! -w /team/board.jsonl")
+                commands = ["test ! -w /brief/README.md"]
                 if role in TEAMS:
-                    self.ok(role, "test ! -e /review && test ! -e /output")
+                    commands.extend(["test ! -e /review", "test ! -e /output", "test ! -e /alpha",
+                                     "test ! -e /charlie", "test -r /team/board.jsonl", "test ! -w /team/board.jsonl"])
+                else:
+                    commands.append("test ! -e /team")
+                for name, folder in TEAMS.items():
+                    if role in TEAMS and name[0] != role[0]:
+                        commands.append(f"test ! -e /team/{name}")
+                        continue
+                    mount = "team" if role in TEAMS else ("alpha" if name[0] == "A" else "charlie")
+                    commands.extend([f'test "$(cat /{mount}/{name}/secret)" = {folder}',
+                                     f"test ! -w /{mount}/{name}/secret", f"test ! -w /{mount}/board.jsonl"])
+                self.ok(role, "\n".join(commands))
         self.ok("reviewer", """
 test ! -w /brief/README.md
 test ! -e /review
@@ -129,11 +139,11 @@ test ! -w /review/work/verify.txt
     def test_unknown_roles_actions_and_symlinks(self):
         self.assertNotEqual(self.call("alpha-research-assistant", "true").returncode, 0)
         self.assertIn("Action unavailable", self.call("main", "https://example.invalid", "fetch").stderr)
-        denied = self.call("R1", "{}", "playwright")
+        denied = self.call("A1", "{}", "playwright")
         self.assertIn("Action unavailable", denied.stderr)
         source = self.content / SOURCES
         source.rename(self.content / "saved")
-        source.symlink_to(self.content / TEAMS["R2"])
-        self.assertNotEqual(self.call("R1", "true").returncode, 0)
+        source.symlink_to(self.content / TEAMS["A2"])
+        self.assertNotEqual(self.call("A1", "true").returncode, 0)
         proc = subprocess.run(self.runner + ["prepare"], env=self.env, capture_output=True)
         self.assertNotEqual(proc.returncode, 0)

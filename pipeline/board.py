@@ -8,15 +8,15 @@ import re
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from workspace_layout import BOARD, DEFAULT_CONTENT, SLOTS, SWARM
+from workspace_layout import DEFAULT_CONTENT, TEAM_FOR, TEAMS, WORKSPACES
 sys.path.pop(0)
 
 
-def apply(tasks, event):
+def apply(tasks, event, team):
     """Replay one request. Invalid transitions leave the register alone."""
     actor, op = event["actor"], event["op"]
     key, note = event.get("key", ""), event.get("text", "")
-    if actor not in SLOTS or op not in ("offer", "claim", "note", "release", "done", "blocked"):
+    if actor not in TEAMS[team]["slots"] or op not in ("offer", "claim", "note", "release", "done", "blocked"):
         raise ValueError("Unknown researcher or board operation")
     if not isinstance(key, str) or not re.fullmatch(r"[a-z][a-z0-9-]{0,47}", key):
         raise ValueError("Use a short lowercase key with letters, digits and hyphens")
@@ -46,24 +46,25 @@ def apply(tasks, event):
     item["notes"].append(f"{actor} {note}")
 
 
-def replay(stream):
+def replay(stream, team):
     tasks = {}
     for line in stream:
-        apply(tasks, json.loads(line))
+        apply(tasks, json.loads(line), team)
     return tasks
 
 
 def transact(content, actor, command):
-    if actor not in SLOTS or not isinstance(command, dict):
+    if actor not in TEAM_FOR or not isinstance(command, dict):
         raise ValueError("Unknown researcher or request")
-    path = content / BOARD
+    team = TEAM_FOR[actor]
+    path = content / TEAMS[team]["folder"] / "board.jsonl"
     if path.resolve() != path or not path.is_file():
         raise ValueError("Missing board or unexpected link")
     op, key = command["op"], command.get("key", "")
     with path.open("a+", encoding="utf-8") as stream:
         fcntl.flock(stream, fcntl.LOCK_EX)
         stream.seek(0)
-        tasks = replay(stream)
+        tasks = replay(stream, team)
         if op == "list":
             if key and key not in tasks:
                 raise ValueError("Unknown key")
@@ -74,9 +75,9 @@ def transact(content, actor, command):
             ) or "Empty board. Choose a topic and claim it."
         event = dict(utc=datetime.now(timezone.utc).isoformat(), actor=actor, op=op,
                      key=key, text=command.get("text", ""))
-        apply(tasks, event)
+        apply(tasks, event, team)
         if op in ("done", "blocked"):
-            report = content / SWARM / actor / "outcomes" / (key + ".md")
+            report = content / WORKSPACES[actor] / "outcomes" / (key + ".md")
             if report.resolve() != report or not report.is_file() or not report.stat().st_size:
                 raise ValueError(f"First save /work/outcomes/{key}.md with evidence or a gap")
         stream.write(json.dumps(event, ensure_ascii=False) + "\n")

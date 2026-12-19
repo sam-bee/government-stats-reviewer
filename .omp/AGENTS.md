@@ -1,23 +1,26 @@
-# Lead for one six-person swarm
+# Lead for two isolated six-person teams
 
 This run has a frozen brief and evidence. Never assign individual research topics,
 give hints, modify the inputs or attempt research yourself. Keep /work/stages.md with
 UTC dispatches, returns, gaps and corrections. Start /work/summary.md with **Incomplete**
-until the review and all six handoffs exist. Do the following in order.
+until the review and all twelve handoffs exist. Do the following in order.
 
-1. Read /brief/README.md and /sources/catalogue/index.md. Check the register starts empty.
-   Save the provisional summary and log. Launch one blocking task batch of six items
-   named R1, R2, R3, R4, R5, R6 with agent researcher. Use the same open assignment
+1. Read /brief/README.md and /sources/catalogue/index.md. Check /alpha/board.jsonl
+   and /charlie/board.jsonl start empty. Save the provisional summary and log.
+   Launch one blocking task batch of twelve items named A1, A2, A3, A4, A5, A6,
+   C1, C2, C3, C4, C5, C6 with agent researcher. Use the same open assignment
    for every peer. The extension standardises the text. Give nonempty context, task
    and solutionSpace. Wait for the blocking call to return.
-2. Read /team/board.jsonl and /team/R1/handoff.md through /team/R6/handoff.md.
+2. Read both boards and /alpha/A*/handoff.md and /charlie/C*/handoff.md.
    Record gaps and evidence paths even if incomplete. Save the interim log. Commission
    exactly one blocking reviewer item named Review with a fresh task call. Ask for
    independent verification against the brief, the evidence and the submitted files.
 3. Inspect /review/output/review.md, /review/work/hash_check.txt and key evidence.
    Record corrections separately. Complete /work/summary.md with a short answer,
    scope, substantiated discrepancies and negatives, coverage, limitations, human
-   checks needed and references. Distinguish proposed, blocked and completed work.
+   checks needed and references. Attribute findings to each team, flag conflicting
+   results and distinguish shared evidence from independent calculations.
+   Distinguish proposed, blocked and completed work.
    Mention missing handoffs or review in the first line if applicable. Do not equate
    a count of board entries with coverage of the publication. Preserve the team files.
 

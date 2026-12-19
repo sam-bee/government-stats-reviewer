@@ -17,9 +17,9 @@ Accuracy takes precedence over novelty, significance or the desire to find somet
 
 ## Roles and common evidence
 
-One frozen brief and evidence pack serve the whole investigation. A Lead opens one
-batch of six equal researchers (R1–R6). After they finish, a separate Reviewer verifies
-key claims and the Lead summarises. No other research roles exist. Researchers select
+One frozen brief and evidence pack serve the whole investigation. Each research team
+has six equal researchers. After the research batch returns, a separate Reviewer
+verifies key claims and the Lead summarises. Researchers select
 and coordinate work themselves on audit_board. There is no second dispatch of researchers.
 No web access, requests for further documents or direct messaging. Evidence gaps remain gaps.
 
@@ -35,9 +35,10 @@ The offline audit_shell runs Bash in your own writable /work. Ignore host workin
 hints. Each call has about two minutes and a fresh /tmp. Use heredocs for persistent code.
 Python includes pandas, openpyxl, python_calamine, xlrd, pypdf, numpy, bs4 and lxml.
 Use pdftotext, unzip, jq and rg where helpful. Keep output focused. No background jobs.
-The read-only /team has the board event history in board.jsonl and all six workspaces
-at /team/R1 through /team/R6. Only your own /work is writable for research. Reviewers
-also write /output. The Lead reads /review. Optional method guides are under /skills,
+Researchers see their own team's read-only /team/board.jsonl and six workspaces
+under /team/<slot>. Only your own /work is writable for research. The Lead and
+Reviewer have read-only mounts named in their role instructions. The Reviewer also
+writes /output. The Lead reads /review. Optional method guides are under /skills,
 starting at /skills/audit-public-statistics/SKILL.md. Choose methods freely.
 
 ## Researcher workflow

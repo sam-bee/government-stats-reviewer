@@ -4,7 +4,7 @@ import { appendFileSync, readFileSync, existsSync, writeFileSync } from "node:fs
 import { join } from "node:path";
 
 const roster = JSON.parse(readFileSync(join(process.cwd(), "pipeline/roster.json"), "utf8"));
-const slots = roster.swarm.slots;
+const slots = Object.values(roster.teams).flatMap(team => team.slots);
 
 function role(ctx) {
   if (ctx.agent.kind === "main") return "main";
@@ -13,7 +13,7 @@ function role(ctx) {
 }
 
 function expected(name) {
-  return roster.models[roster.roles[name]];
+  return roster.models[roster.roles[name]?.model];
 }
 
 function allowed(name) {
@@ -68,7 +68,7 @@ function invoke(ctx, tool, value, signal) {
 
 // These are the only two batches. Standardise assignments independently of Lead phrasing.
 const research = {
-  context: "Six equal researchers share one empty board and the same frozen evidence. Follow RULES.md.",
+  context: "Your team of six shares one empty board and the same frozen evidence. Follow RULES.md.",
   tasks: slots.map(name => ({name, agent: "researcher",
     task: "Take part as " + name + ". Read the brief and catalogue. Choose your own checks with the board, file evidence and complete your handoff.",
     solutionSpace: "Open choice of questions, methods, evidence, priorities and peer follow-ups within the brief."})),
@@ -76,7 +76,7 @@ const research = {
 const review = {
   context: "The single research batch has returned. Audit only the frozen inputs and submissions.",
   tasks: [{name: "Review", agent: "reviewer",
-    task: "Check /team/board.jsonl, all six handoffs and the evidence against /brief/README.md. Follow the Reviewer instructions including the final receipt check.",
+    task: "Reconcile /alpha and /charlie. Check both boards and all twelve handoffs against /brief/README.md. Follow the Reviewer instructions including the final receipt check.",
     solutionSpace: "Select important claims and passes to test independently. Record limitations."}],
 };
 
@@ -105,7 +105,7 @@ export default function audit(pi) {
   }
   pi.registerTool({
     name: "audit_shell", label: "Audit workspace", loadMode: "essential",
-    description: "Offline Bash in /work. Read /brief/README.md and /sources/catalogue/index.md. /team is read-only. Write your own files with heredocs. No background jobs.",
+    description: "Offline Bash in /work. Read /brief/README.md and /sources/catalogue/index.md. Research submissions are read-only. Write your own files with heredocs. No background jobs.",
     parameters: z.object({command: z.string()}),
     execute: (_id, args, signal, _update, ctx) => invoke(ctx, "audit_shell", args.command, signal),
   });
@@ -134,16 +134,21 @@ export default function audit(pi) {
     if (stopped()) { ctx.abort(); return {}; }
     if (!hasKey) { halt(ctx, "setup-blocked"); return {}; }
     if (!matches(ctx)) { halt(ctx, "provider-blocked"); return {}; }
+    const level = pi.getThinkingLevel();
+    const wire = event.payload?.reasoning?.effort ?? event.payload?.reasoning_effort;
+    const effort = roster.roles[role(ctx)].effort;
+    if (level !== effort || wire !== effort) {
+      halt(ctx, "effort-blocked");
+      return {};
+    }
     if (checked) return;
     const prompt = ctx.getSystemPrompt().join("\n");
     const peer = slots.includes(role(ctx));
-    const accurate = !/research.assistant|alpha-research|charlie-research|two teams|delegate early|document-retriever/i.test(prompt)
+    const accurate = !/research.assistant|alpha-research|charlie-research|delegate early|document-retriever/i.test(prompt)
       && (!peer || (prompt.includes("one of six equal researchers") && prompt.includes("audit_board")
         && prompt.includes("cannot delegate") && prompt.includes("handoff.md")));
-    const level = pi.getThinkingLevel();
-    const wire = event.payload?.reasoning?.effort ?? event.payload?.reasoning_effort;
-    record(ctx, "prompt", {accurate, level, wire: typeof wire === "string" ? wire : undefined});
-    if (!accurate || level !== "high") { halt(ctx, "setup-blocked"); return {}; }
+    record(ctx, "prompt", {accurate, level, wire});
+    if (!accurate) { halt(ctx, "setup-blocked"); return {}; }
     checked = true;
   });
   pi.on("message_end", ({message}, ctx) => {
@@ -170,7 +175,7 @@ export default function audit(pi) {
     if (event.toolName !== "task") return;
     const batch = [research, review][dispatch];
     if (dispatch === 1 && !researchReturned) {
-      return {block: true, reason: "The six researchers must return before review."};
+      return {block: true, reason: "Both groups must return before review."};
     }
     if (!batch || !event.input.tasks?.length || event.input.tasks.some(item => item.agent !== batch.tasks[0].agent)) {
       record(ctx, "blocked");
@@ -193,10 +198,10 @@ export default function audit(pi) {
     if (stopped() || role(ctx) !== "main" || !matches(ctx) || !item || item.agent !== event.agent ||
         event.spawnKey !== item.name) {
       record(ctx, "blocked", {child: event.agent});
-      return {block: true, reason: "Only the scheduled swarm and review are available."};
+      return {block: true, reason: "Only the scheduled researchers and review are available."};
     }
     const name = item.agent === "reviewer" ? "reviewer" : item.name;
     record(ctx, "delegate", {child: name});
-    return {model: expected(name) + ":high"};
+    return {model: expected(name) + ":" + roster.roles[name].effort};
   });
 }

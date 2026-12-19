@@ -3,21 +3,24 @@
 Keep operator instructions here. Only the Lead loads [.omp/AGENTS.md](../.omp/AGENTS.md).
 [Shared rules](../RULES.md) and the [research profile](../.omp/agents/researcher.md)
 describe the board. The [roster](../pipeline/roster.json) fixes the assignments.
-OpenAI GPT-6.3 Astra leads and takes R1 and R4. DeepSeek Flash reviews and takes
-R2 and R5. Mistral 5 Nano takes R3 and R6. All eight roles use high effort.
+Each team has two researchers per provider. Alpha uses high throughout. In Charlie,
+only the four DeepSeek and Mistral researchers use max. The shared OpenAI Lead and
+DeepSeek Reviewer use high. Keep the effort assignments out of agent prompts.
 
-OMP 19.7.0 predates Nano. The extension registers the [Mistral model](https://docs.mistral.ai/models/mistral-5-nano)
-and its [per-million-token prices](https://docs.mistral.ai/inference/pricing) from the
-roster. The launcher checks the OMP catalogue for Nano and high effort before creating
-output directories. This checks local configuration only. API access, credit, rate
-limits and cache hits require confirmation from the provider.
+OMP 19.7.0 can list Nano with a generic effort range. The extension registers
+[Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+with its native low, high and max levels and [pricing](https://docs.mistral.ai/inference/pricing).
+The launcher resolves an existing Mistral credential through OMP if needed. It
+checks the catalogue for every model and effort before creating output directories.
+The extension checks both the selected effort and the outgoing request field on
+every call. These checks cannot establish API access, credit or provider behaviour.
 
 ## Dispatch
 
 The operator stages a fixed brief, catalogue, receipts and original files in the empty
 sibling research-content directory. [The launcher](../run) requires fresh inputs and
 holds a launch lock. It starts one OMP session. The [extension](../.omp/extensions/audit.ts)
-substitutes the same six named tasks on the first Lead research call. All six run in
+substitutes twelve fixed tasks on the first Lead research call. Both teams run in
 one blocking batch with the same mandate. The Lead cannot send topics or suggested
 answers. The only subsequent batch is a single Reviewer after the first call returns.
 
@@ -25,13 +28,13 @@ No researcher can spawn another agent. The role definitions contain no assistant
 retrieval or search roles. The task recursion ceiling is one, child tools are allowlisted,
 per-call model changes are disabled, and pre-spawn routing uses trusted slot identities.
 The extension removes generic OMP host-path and background-job instructions from the
-child prompt, checks the research role, model and high reasoning setting, and records
+child prompt, checks the role, model and assigned effort, and records
 prompt checks without logging request payloads. Cross-instance and peer messaging are off.
 The old acquisition utilities remain in the tree for maintenance tests, outside tool access.
 
-## Board and workspaces
+## Boards and workspaces
 
-[The register](../pipeline/board.py) starts empty. A researcher can claim a new topic
+[Each register](../pipeline/board.py) starts empty. A researcher can claim a new topic
 directly or offer a check for a peer. Others can add questions or pick up open work.
 A researcher has one active claim at a time. Only its owner can release, complete or
 block it. Closing requires a nonempty Markdown report named for the key. A completion
@@ -40,11 +43,16 @@ claims remain for assessment. [The sandbox](../pipeline/workspace.py) maps /work
 the researcher's own subdirectory and /team to the read-only team tree. Only the trusted
 board tool can append events to /team/board.jsonl. It derives the actor from OMP,
 locks the register, replays transitions, validates the new operation, appends and syncs.
-Unique keys prevent double claims by key. Researchers must still detect overlap between
-different keys. Shared analysis limits independence. No other role should execute a
-submitted script.
+The slot determines the team for both board operations and shell mounts. Identical
+keys are valid across teams. The Lead and Reviewer read both trees as /alpha and
+/charlie. Use the team prefix to resolve each researcher's /team references.
+Only the Reviewer writes the combined review. Never run submitted scripts.
 
 ## Accounting and stopping
+
+The checker verifies twelve-way overlap, separate board histories and reports,
+and the ordering of research, review and summary. Team token subtotals exclude the
+Lead and Reviewer. Teams share host resources, provider quotas and possible cache hits.
 
 Read the private .runtime trace for the exact launch. Each assistant message produces
 one usage row with a slot, provider, serving model, effort, stop reason and reported
@@ -63,8 +71,8 @@ depleted balance. Check exit status, the event checker and the physical reports.
 Use Node 22+, Python 3.14 and a working OMP binary. The HTTP and browser fixture tests
 also use the existing Playwright CLI and Chrome. The OMP smoke test uses temporary
 fixtures, a fresh home, dummy keys and a scripted loopback endpoint.
-It checks the missing-key path, fixed role assignments, effort, cache
-key and tool round trips. It sends no real research material to model providers.
+It waits for all twelve researchers at the first request, checks effort on every
+researcher request and exercises matching keys on separate boards. It sends no real research material to model providers.
 
 ```bash
 PYTHONPATH=pipeline python3 -B -m unittest discover -s tests -v

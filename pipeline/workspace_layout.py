@@ -8,9 +8,11 @@ DEFAULT_CONTENT = ROOT.parent / ROSTER["defaultContent"]
 BRIEF = "00-research-brief"
 SOURCES = "01-raw-official-documents"
 CATALOGUE = f"{SOURCES}/catalogue"
-SWARM = ROSTER["swarm"]["folder"]
-SLOTS = ROSTER["swarm"]["slots"]
-BOARD = f"{SWARM}/board.jsonl"
+TEAMS = ROSTER["teams"]
+TEAM_FOR = {slot: name for name, team in TEAMS.items() for slot in team["slots"]}
+SLOTS = list(TEAM_FOR)
+BOARDS = {team["folder"] + "/board.jsonl": name for name, team in TEAMS.items()}
+WORKSPACES = {slot: f"{TEAMS[name]['folder']}/{slot}" for slot, name in TEAM_FOR.items()}
 TEAM_DIRS = ("tools", "notes", "outcomes")
 REVIEW = ROSTER["reviewer"]["folder"]
 REVIEW_WORK = f"{REVIEW}/work"
@@ -19,4 +21,8 @@ SUMMARY = ROSTER["main"]["folder"]
 
 
 def model(role):
-    return ROSTER["models"][ROSTER["roles"][role]]
+    return ROSTER["models"][ROSTER["roles"][role]["model"]]
+
+
+def effort(role):
+    return ROSTER["roles"][role]["effort"]

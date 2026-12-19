@@ -1,13 +1,17 @@
-# Six-researcher audit harness
+# Two-team audit harness
 
-OpenAI GPT-6.3 Astra leads six researchers who share a board and a frozen evidence
-pack. A separate DeepSeek Flash Reviewer checks their submissions.
+One OpenAI GPT-6.3 Astra Lead launches two six-person teams together on the same
+frozen evidence. Each team has a private board and workspaces. A single DeepSeek
+Flash Reviewer reconciles their work after both finish. The Lead writes the summary.
 
-| Model | Researchers | Additional role |
-|---|---|---|
-| OpenAI GPT-6.3 Astra | R1, R4 | Lead |
-| DeepSeek Flash | R2, R5 | Reviewer |
-| Mistral 5 Nano | R3, R6 | — |
+| Model | Alpha | Charlie | Shared roles |
+|---|---|---|---|
+| OpenAI GPT-6.3 Astra | A1, A4 high | C1, C4 high | Lead high |
+| DeepSeek Flash | A2, A5 high | C2, C5 max | Reviewer high |
+| Mistral 5 Nano | A3, A6 high | C3, C6 max | — |
+
+The [roster](pipeline/roster.json) fixes all 14 assignments. Both teams choose
+their own questions. Only the Lead and Reviewer can read both sets of results.
 
 ## Run on Linux
 
@@ -21,7 +25,8 @@ python3 -m venv .venv
 ```
 
 Sign in to OpenAI Codex in OMP. Set `DEEPSEEK_API_KEY` and `MISTRAL_API_KEY` in
-the environment or the ignored `.env` in this checkout. See [.env.example](.env.example).
+the environment or the ignored `.env` in this checkout. The launcher can also
+use the Mistral credential saved in OMP. See [.env.example](.env.example).
 Use a [Mistral Studio API key](https://docs.mistral.ai/admin/identity-access/api-keys)
 with API credit. The harness registers Nano without changing your OMP profile.
 
@@ -37,7 +42,8 @@ withheld key belong in the outcomes repository. Run from this checkout with
 OMP enforces a 110-minute deadline by default. To change the duration, use
 `./run --max-time 90m` with the desired number of minutes. The displayed targets
 for the researchers and Reviewer use 7/11 and 10/11 of that budget. Agents may finish
-earlier. Read `../research-content/08-lead-summary/summary.md` and run
+earlier. Team files are under `02-alpha-research/` and `03-charlie-research/` in
+the live workspace. Read `../research-content/08-lead-summary/summary.md` and run
 `python3 -I pipeline/check_run.py` after the process ends. Archive each run
 before staging another evidence pack. Read [the implementation
 notes](docs/AGENTS.md) for the board, safeguards, testing and accounting.

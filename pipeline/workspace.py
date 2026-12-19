@@ -6,14 +6,14 @@ import sys
 # Python -I omits the script directory. Import from the trusted pipeline only.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workspace_layout import (
-    BOARD, BRIEF, CATALOGUE, DEFAULT_CONTENT, REVIEW, REVIEW_OUTPUT,
-    REVIEW_WORK, ROOT, ROSTER, SOURCES, SLOTS, SUMMARY, SWARM, TEAM_DIRS,
+    BOARDS, BRIEF, CATALOGUE, DEFAULT_CONTENT, REVIEW, REVIEW_OUTPUT,
+    REVIEW_WORK, ROOT, ROSTER, SOURCES, SUMMARY, TEAM_DIRS, TEAM_FOR, TEAMS, WORKSPACES,
 )
 sys.path.pop(0)
 
 CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or DEFAULT_CONTENT)
 CONTENT = CONTENT.parent.resolve() / CONTENT.name
-ROLE_WORK = {"main": SUMMARY, "reviewer": REVIEW_WORK, **{slot: f"{SWARM}/{slot}" for slot in SLOTS}}
+ROLE_WORK = {"main": SUMMARY, "reviewer": REVIEW_WORK, **WORKSPACES}
 
 
 def directory(relative):
@@ -27,11 +27,11 @@ def prepare():
     """Create the standard project layout without replacing existing work."""
     if CONTENT.name != ROSTER["defaultContent"] or CONTENT.is_symlink():
         raise ValueError("Use a real directory named research-content. Never rename or link it.")
-    if any(path.name != SWARM for path in CONTENT.glob("??-*-research")):
+    if any(path.name not in {team["folder"] for team in TEAMS.values()} for path in CONTENT.glob("??-*-research")):
         raise ValueError("Different team folders found. Archive the contents of research-content first.")
     folders = [BRIEF, SOURCES, CATALOGUE, REVIEW_OUTPUT, *ROLE_WORK.values()]
-    for slot in SLOTS:
-        folders.extend(f"{SWARM}/{slot}/{child}" for child in TEAM_DIRS)
+    for work in WORKSPACES.values():
+        folders.extend(f"{work}/{child}" for child in TEAM_DIRS)
     for item in folders:
         path = CONTENT / item
         if path.resolve() != path:
@@ -39,11 +39,12 @@ def prepare():
     for item in folders:
         path = CONTENT / item
         path.mkdir(parents=True, exist_ok=True)
-    board = CONTENT / BOARD
-    if board.resolve() != board:
-        raise ValueError("Unexpected board link")
-    if not board.exists():
-        board.touch(exist_ok=False)
+    for relative in BOARDS:
+        board = CONTENT / relative
+        if board.resolve() != board:
+            raise ValueError("Unexpected board link")
+        if not board.exists():
+            board.touch(exist_ok=False)
 
 
 def sandbox(role, command):
@@ -58,9 +59,13 @@ def sandbox(role, command):
         "--ro-bind", str(ROOT / "RULES.md"), "/RULES.md",
         "--ro-bind", directory(SOURCES), "/sources",
         "--ro-bind", directory(BRIEF), "/brief",
-        "--ro-bind", directory(SWARM), "/team",
         "--bind", directory(ROLE_WORK[role]), "/work",
     ]
+    if role in TEAM_FOR:
+        args += ["--ro-bind", directory(TEAMS[TEAM_FOR[role]]["folder"]), "/team"]
+    else:
+        for name, team in TEAMS.items():
+            args += ["--ro-bind", directory(team["folder"]), "/" + name]
     args += ["--tmpfs", "/skills"]
     for skill in sorted((ROOT / ".omp/skills").iterdir()):
         if skill.is_dir() and not skill.is_symlink():
