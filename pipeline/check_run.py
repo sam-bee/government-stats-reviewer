@@ -1,4 +1,4 @@
-"""Check a local investigation's handoffs without calling any model or executing submitted files."""
+"""Inspect a six-peer run offline. Never execute submissions or rehash evidence."""
 import argparse
 from collections import Counter
 from datetime import datetime
@@ -7,128 +7,170 @@ from pathlib import Path
 import stat
 import sys
 
-# Python -I omits the script directory. Import from the trusted pipeline only.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from workspace_layout import (
-    BRIEF, CATALOGUE, DEFAULT_CONTENT, OUTCOMES, PLAN, RETRIEVER, REVIEW_OUTPUT,
-    REVIEW_WORK, ROOT, ROSTER, SOURCES, SUMMARY, TEAMS,
-)
+from board import replay
+from workspace_layout import (BOARD, BRIEF, CATALOGUE, DEFAULT_CONTENT, REVIEW_OUTPUT, REVIEW_WORK,
+                              ROOT, SLOTS, SOURCES, SUMMARY, SWARM, model)
 sys.path.pop(0)
 
 TOKEN_FIELDS = ("input", "cacheRead", "cacheWrite", "output", "totalTokens")
+ROLES = ["main", *SLOTS, "reviewer"]
 
 
 def artefacts():
     yield f"{BRIEF}/README.md"
     yield f"{CATALOGUE}/index.md"
     yield f"{SOURCES}/fetches.jsonl"
-    for folder in TEAMS.values():
-        yield f"{folder}/{PLAN}/coverage.md"
-        yield f"{folder}/{OUTCOMES}/draft.md"
-        yield f"{folder}/{OUTCOMES}/final.md"
+    yield BOARD
+    for slot in SLOTS:
+        yield f"{SWARM}/{slot}/handoff.md"
+    yield f"{REVIEW_WORK}/hash_check.txt"
     yield f"{REVIEW_OUTPUT}/review.md"
     yield f"{SUMMARY}/stages.md"
     yield f"{SUMMARY}/summary.md"
 
 
+def complete(usage):
+    return all(type(usage.get(k)) is int and usage[k] >= 0 for k in TOKEN_FIELDS)
+
+
 def usage_summary(rows):
-    """Count each response once. Reasoning is already part of output."""
-    totals = {}
+    totals = {role: Counter() for role in ROLES}
     missing = 0
     for row in rows:
-        role, usage = row["role"], row["usage"]
-        if not all(type(usage.get(key)) is int and usage[key] >= 0 for key in TOKEN_FIELDS):
+        if not complete(row["usage"]):
             missing += 1
             continue
-        group = role.removesuffix("-researcher").removesuffix("-research-assistant")
-        totals.setdefault(group, Counter()).update({key: usage[key] for key in TOKEN_FIELDS})
-    if totals:
-        yield "Recorded tokens (team totals include assistants)"
-        yield f"{'Role':<20}" + "".join(f"{key:>14}" for key in TOKEN_FIELDS)
-        totals["Total"] = sum(totals.values(), Counter())
-        for group, counts in totals.items():
-            yield f"{group:<20}" + "".join(f"{counts[key]:>14,}" for key in TOKEN_FIELDS)
+        totals.setdefault(row["role"], Counter()).update({k: row["usage"][k] for k in TOKEN_FIELDS})
+    yield "Recorded tokens (reasoning included in output)"
+    yield f"{'Role':<18}" + "".join(f"{key:>14}" for key in TOKEN_FIELDS)
+    group = sum((totals[slot] for slot in SLOTS), Counter())
+    for role, counts in [*totals.items(), ("Researchers", group), ("Total", sum(totals.values(), Counter()))]:
+        yield f"{role:<18}" + "".join(f"{counts[key]:>14,}" for key in TOKEN_FIELDS)
     if missing:
         yield f"Responses excluded for incomplete usage data: {missing}"
 
 
 def check(content, trace, *, usage_rows=None):
-    beginning = yield from check_events(trace, usage_rows)
-    if beginning is not None:
-        yield from check_files(content, beginning)
-
-
-def check_events(trace, usage_rows=None):
-    """Yield event issues and return the first Lead start time for file checks."""
-    researchers = [f"{name}-researcher" for name in TEAMS]
-    starts = Counter()
-    beginning = None
-    reviewed = None
-    with trace.open() as f:
-        for line in f:
-            event = json.loads(line)
-            if event["event"] == "usage" and usage_rows is not None:
-                usage_rows.append(event)
-            if event["event"] == "start":
-                role = event["role"]
-                starts[role] += 1
-                if role == "main" and beginning is None:
-                    beginning = datetime.fromisoformat(event["utc"]).timestamp()
-                if role == "reviewer" and reviewed is None:
-                    reviewed = starts.copy()
-                if role.endswith(("-researcher", "-research-assistant")):
-                    team = role.split("-", 1)[0]
-                    if team not in TEAMS:
-                        yield f"Unexpected role {role}"
-                    elif not ROSTER["teams"][team]["skills"] and event.get("skillCount"):
-                        yield f"Unexpected skills for {role}"
-            elif event["event"] in ("blocked", "denied", "provider-blocked", "skills-blocked"):
-                yield f"Inspect {event['event']} event for {event['role']}"
-    if beginning is None:
+    rows = [json.loads(line) for line in trace.read_text().splitlines()]
+    lead = next((row for row in rows if row["event"] == "start" and row["role"] == "main"), None)
+    if not lead:
         yield "No Lead session in event log"
         return
-    required = {RETRIEVER: 1, **dict.fromkeys(researchers, 2), "reviewer": 1}
-    for role, minimum in required.items():
-        if starts[role] < minimum:
-            yield f"Missing stage for {role} ({starts[role]}/{minimum} starts)"
-        elif role in researchers and reviewed is not None and reviewed[role] < minimum:
-            yield f"Review started before the second pass for {role}"
-    return beginning
+    arm = lead["arm"]
+    starts, prompts, last, responses = {}, set(), {}, Counter()
+    for n, row in enumerate(rows):
+        event, role = row["event"], row["role"]
+        if event == "usage" and usage_rows is not None:
+            usage_rows.append(row)
+        if role not in ROLES:
+            yield f"Unexpected role {role}"
+            continue
+        if (row["arm"] != arm or row.get("provider", "") + "/" + row.get("model", "") != model(arm, role)):
+            yield f"Unexpected assignment for {role}, event {n+1}"
+        if event == "start":
+            if role in starts:
+                yield f"Duplicate start for {role}"
+            starts[role] = n
+            tools = {"audit_shell"}
+            if role == "main":
+                tools.add("task")
+            elif role in SLOTS:
+                tools.add("audit_board")
+            if set(row["tools"]) != tools:
+                yield f"Unexpected tools for {role}"
+            if role != "main" and row.get("parent") != lead["id"]:
+                yield f"Unexpected parent for {role}"
+        elif event == "prompt":
+            if role not in starts or role in prompts:
+                yield f"Unexpected prompt order for {role}"
+            prompts.add(role)
+            if not row["accurate"] or row["level"] != "high" or row.get("wire", "high") != "high":
+                yield f"Inspect prompt or effort for {role}"
+        elif event == "usage":
+            if role not in prompts:
+                yield f"Missing prompt before response from {role}"
+            responses[role] += 1
+            last[role] = n
+            u = row["usage"]
+            if not complete(u) or not u["totalTokens"] or sum(u[k] for k in TOKEN_FIELDS[:-1]) != u["totalTokens"]:
+                yield f"Incomplete or inconsistent usage for {role}, event {n+1}"
+            if row["level"] != "high" or row.get("actualProvider", "") + "/" + row.get("actualModel", "") != model(arm, role):
+                yield f"Inspect serving model or effort for {role}, event {n+1}"
+            if row.get("stopReason") in ("error", "aborted"):
+                yield f"Inspect {row['stopReason']} for {role}, event {n+1}"
+        elif event in ("blocked", "denied", "provider-blocked", "quota-exhausted", "setup-blocked"):
+            yield f"Inspect {event} for {role}"
+    for role in ROLES:
+        if role not in starts or role not in prompts or not responses[role]:
+            yield f"Missing start, prompt or usage for {role}"
+        elif rows[last[role]].get("stopReason") != "stop":
+            yield f"Check final stop for {role}"
+    if all(slot in starts and slot in last for slot in SLOTS):
+        if max(starts[s] for s in SLOTS) >= min(last[s] for s in SLOTS):
+            yield "Six-way overlap unconfirmed"
+        if "reviewer" in starts and starts["reviewer"] <= max(last[s] for s in SLOTS):
+            yield "Review before the end of research"
+    if "main" in last and "reviewer" in last and last["main"] <= last["reviewer"]:
+        yield "Lead did not finish after review"
+    yield from check_files(content.resolve(), datetime.fromisoformat(lead["utc"]).timestamp())
 
 
 def check_files(content, beginning):
-    """Check the handoff files against the start time of this investigation."""
-    content = content.resolve()
-    for name in artefacts():
+    def issue(name):
         path = content / name
         if path.resolve() != path:
-            yield f"Unexpected link {name}"
-            continue
+            return f"Unexpected link {name}"
         try:
             info = path.stat()
         except FileNotFoundError:
-            yield f"Missing {name}"
-            continue
+            return f"Missing {name}"
         if not stat.S_ISREG(info.st_mode) or not info.st_size:
-            yield f"Empty or invalid {name}"
-        elif info.st_mtime < beginning and not name.startswith(f"{BRIEF}/"):
-            yield f"Predates this run {name}"
+            return f"Empty or invalid {name}"
+        if info.st_mtime < beginning and not name.startswith((f"{BRIEF}/", f"{SOURCES}/")):
+            return f"Predates this run {name}"
+
+    for name in artefacts():
+        if problem := issue(name):
+            yield problem
         elif name.endswith("/summary.md"):
-            with path.open("rb") as handle:
-                if b"incomplete" in handle.readline(256).lower():
+            with (content/name).open("rb") as f:
+                if b"incomplete" in f.readline(256).lower():
                     yield "Lead summary marked incomplete"
+        elif name.endswith("/hash_check.txt"):
+            lines = (content/name).read_text().strip().splitlines()
+            receipt = f"{SOURCES}/fetches.jsonl"
+            if lines[-1:] != ["exit=0"]:
+                yield "Reviewer receipt check requires inspection"
+            elif not issue(receipt):
+                entries = [json.loads(line) for line in (content/receipt).read_text().splitlines()]
+                expected = {row["path"] + ": OK" for row in entries if row["ok"]}
+                if not expected or sorted(lines[:-1]) != sorted(expected):
+                    yield "Reviewer log does not match all successful receipt paths"
+        elif name == BOARD:
+            with (content/name).open() as stream:
+                tasks = replay(stream)
+            owners = set()
+            for key, item in tasks.items():
+                if item["state"] == "active":
+                    yield f"Unfinished claim {key}"
+                elif item["state"] in ("done", "blocked"):
+                    owners.add(item["owner"])
+                    if problem := issue(f"{SWARM}/{item['owner']}/outcomes/{key}.md"):
+                        yield problem
+            for slot in SLOTS:
+                if slot not in owners:
+                    yield f"No recorded closeout for {slot}"
     output = content / REVIEW_OUTPUT
     if output.resolve() == output and output.is_dir():
-        for entry in output.iterdir():
-            if entry.name != "review.md":
-                yield f"Unexpected {REVIEW_OUTPUT}/{entry.name}. Keep working files in {REVIEW_WORK}/"
-    for folder in TEAMS.values():
-        outcomes = content / folder / OUTCOMES
-        if outcomes.resolve() == outcomes and outcomes.is_dir():
-            misplaced = sum(1 for item in outcomes.iterdir()
-                            if item.suffix != ".md" or item.is_symlink() or not item.is_file())
-            if misplaced:
-                yield f"{folder}/{OUTCOMES} has {misplaced} entries other than Markdown write-ups"
+        for item in output.iterdir():
+            if item.name != "review.md":
+                yield f"Unexpected {REVIEW_OUTPUT}/{item.name}. Keep working files in {REVIEW_WORK}/"
+    for slot in SLOTS:
+        reports = content / SWARM / slot / "outcomes"
+        if reports.resolve() == reports and reports.is_dir():
+            if any(p.suffix != ".md" or p.is_symlink() or not p.is_file() for p in reports.iterdir()):
+                yield f"Misplaced entries in {slot}/outcomes"
 
 
 def main():

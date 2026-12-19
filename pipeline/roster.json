@@ -1,10 +1,12 @@
 {
   "defaultContent": "research-content",
-  "main": {"model": "openai-codex/gpt-6.3-astra", "folder": "08-lead-summary"},
-  "document-retriever": {"model": "deepseek/deepseek-flash", "folder": "01-raw-official-documents/catalogue"},
-  "reviewer": {"model": "deepseek/deepseek-flash", "folder": "07-review"},
-  "teams": {
-    "alpha":   {"model": "openai-codex/gpt-6.3-astra", "folder": "02-alpha-research", "skills": true},
-    "charlie": {"model": "deepseek/deepseek-flash", "folder": "04-charlie-research", "skills": true}
+  "main": {"folder": "08-lead-summary"},
+  "reviewer": {"folder": "07-review"},
+  "swarm": {"folder": "02-swarm-research", "slots": ["R1", "R2", "R3", "R4", "R5", "R6"]},
+  "models": {"A": "openai-codex/gpt-6.3-astra", "D": "deepseek/deepseek-flash"},
+  "arms": {
+    "astra":    {"main": "A", "slots": "AAAAAA", "reviewer": "A"},
+    "deepseek": {"main": "D", "slots": "DDDDDD", "reviewer": "D"},
+    "mixed":    {"main": "A", "slots": "ADADAD", "reviewer": "D"}
   }
 }

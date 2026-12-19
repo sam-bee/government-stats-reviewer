@@ -1,144 +1,79 @@
-// Test the extension hooks without launching OMP or making model calls.
+// Offline role, quota and prompt checks. No model requests.
 import { strict as assert } from "node:assert";
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-
 const temp = mkdtempSync(join(tmpdir(), "audit-policy-"));
 process.on("exit", () => rmSync(temp, {recursive: true, force: true}));
-process.env.AUDIT_CONTENT_DIR = join(temp, "research-content");
-process.env.AUDIT_EVENTS = join(temp, "events.jsonl");
-execFileSync("python3", ["-I", "pipeline/workspace.py", "prepare"]);
-const code = readFileSync(".omp/extensions/audit.ts", "utf8");
-const {default: install} = await import("data:text/javascript;base64," + Buffer.from(code).toString("base64"));
-const hooks = {}, tools = {};
-const pi = {
-  zod: {object: x => x, string: () => ({optional: () => "string"}), array: x => ({optional: () => [x]})},
-  on: (key, fn) => hooks[key] = fn,
-  registerTool: t => tools[t.name] = t,
-  getActiveTools: () => ["bash", "read", "task", "eval", "wait", "web_search", ...Object.keys(tools)],
-  setActiveTools: a => { pi.enabled = a; }
-};
-install(pi);
+const source = readFileSync(".omp/extensions/audit.ts", "utf8");
 const config = readFileSync(".omp/config.yml", "utf8");
-assert.match(config, /^  web: web\/brave$/m);
-assert.match(config, /^  webSearchProviderChoice: true$/m);
-assert.match(config, /^  webKeyless: false$/m);
-assert.match(config, /^    web: \[\]$/m);
+assert.match(config, /maxRecursionDepth: 1/);
+assert.match(config, /maxConcurrency: 6/);
+assert.match(config, /peerMessaging: false/);
+assert.deepEqual(readdirSync(".omp/agents").sort(), ["researcher.md", "reviewer.md"]);
+const shared = ["RULES.md", ".omp/SYSTEM_TEMPLATE.md", ".omp/AGENTS.md", ".omp/agents/researcher.md",
+  ".omp/agents/reviewer.md"].map(f => readFileSync(f, "utf8")).join("\n");
+assert.doesNotMatch(shared, /research.assistant|alpha|charlie|astra|deepseek|gpt-6|retriever|two teams/i);
+assert.equal((shared.match(/thinkingLevel: high/g) ?? []).length, 2);
 const astra = "openai-codex/gpt-6.3-astra";
-const flash = "deepseek/deepseek-flash";
-const roles = {main:astra,reviewer:flash,"document-retriever":flash};
-const teams = {alpha:astra, charlie:flash};
-const retrieverGuides = new Set(["uk-official-sources", "playwright-cli"]);
-const auditGuides = new Set(readdirSync(".omp/skills").filter(name =>
-  !retrieverGuides.has(name) && existsSync(join(".omp/skills", name, "SKILL.md"))));
-const lead = readFileSync(".omp/AGENTS.md", "utf8");
-const rules = readFileSync("RULES.md", "utf8");
-const visible = text => text.replace(/^model: .*$/gm, "");
-const identities = /openai|gemini|google-ai-ultra|deepseek|gpt-6|astra|neon/i;
-assert.doesNotMatch(lead + rules, identities);
-assert.match(config, /^  perCallModel: "off"$/m);
-assert.ok(config.includes("default: " + astra + ":high"));
-for (const [alias, model] of Object.entries(teams)) {
-  roles[alias+"-researcher"] = model;
-  roles[alias+"-research-assistant"] = model;
-}
-assert.deepEqual(readdirSync(".omp/agents").filter(f => f.endsWith(".md")).sort(),
-  Object.keys(roles).filter(name => name !== "main").map(name => name + ".md").sort());
-function context(name, model) {
-  const [provider, id] = model.split("/");
-  return {agent:{name, id:name, kind:name==="main" ? "main":"sub"}, model:{provider,id},
-    cwd:process.cwd(), skills:[{name:"example"}]};
-}
-function assertBlocked(ctx) {
-  let aborted = false;
-  ctx.abort = () => { aborted = true; };
-  assert.deepEqual(hooks.before_provider_request({},ctx),{});
+const deepseek = "deepseek/deepseek-flash";
+for (const arm of ["astra", "deepseek", "mixed"]) {
+  process.env.AUDIT_ARM = arm;
+  process.env.AUDIT_EVENTS = join(temp,arm + ".jsonl");
+  const {default:install, exhausted} = await import("data:text/javascript;base64," +
+    Buffer.from(source).toString("base64") + "#" + arm);
+  for (const detail of [{errorStatus:402}, {errorId:0x80000}, {errorMessage:"insufficient_quota"},
+    {errorMessage:"Insufficient Balance"}, {errorClassificationMessage:"usage limit reached"}]) {
+    assert.ok(exhausted({stopReason:"error",...detail}));
+  }
+  assert.ok(!exhausted({stopReason:"error", errorStatus:429, errorMessage:"temporary rate limit"}));
+  assert.ok(!exhausted({stopReason:"stop", errorMessage:"usage limit"}));
+  const hooks={}, tools={};
+  let enabled, aborted = false;
+  const all = ["task","wait","eval","bash","audit_shell","audit_board","read","write","web_search"];
+  const pi = {
+    zod:{object:x=>x,string:()=>({optional:()=>""})},
+    registerTool:t=>tools[t.name]=t, on:(name,f)=>hooks[name]=f,
+    getActiveTools:()=>all, setActiveTools:x=>enabled=x, getThinkingLevel:()=>"high"
+  };
+  install(pi);
+  const ctx = (id, model) => {
+    const [provider, name] = model.split("/");
+    return {agent:{kind:id==="Main"?"main":"sub", id, name:id==="Review"?"reviewer":"researcher"},
+      model:{provider,id:name}, getSystemPrompt:()=>[shared], abort:()=>aborted=true};
+  };
+  const lead = ctx("Main",arm === "deepseek" ? deepseek : astra);
+  const call = (c,toolName,input={},toolCallId="swarm") => hooks.tool_call({toolName,input,toolCallId},c);
+  await hooks.session_start({},lead);
+  assert.deepEqual(enabled,["task","audit_shell"]);
+  assert.equal(hooks.before_provider_request({},lead),undefined);
+  const batch = call(lead,"task",{tasks:[{agent:"researcher",task:"unexpected"}]}).input;
+  assert.equal(batch.tasks.length,6);
+  assert.ok(!JSON.stringify(batch).includes("unexpected"));
+  for (const [i,item] of batch.tasks.entries()) {
+    const expected = arm === "deepseek" || (arm === "mixed" && i % 2) ? deepseek : astra;
+    const params={parentToolCallId:"swarm",itemIndex:i,agent:"researcher",spawnKey:item.name};
+    assert.deepEqual(hooks.before_subagent_spawn(params,lead),{model:expected+":high"});
+    const child = ctx(item.name, expected);
+    await hooks.session_start({},child);
+    assert.deepEqual(enabled,["audit_shell","audit_board"]);
+    assert.equal(hooks.before_subagent_spawn(params,child).block,true);
+    for (const tool of all) assert.equal(!call(child,tool)?.block,enabled.includes(tool));
+  }
+  assert.ok(call(lead,"task",{tasks:[{agent:"reviewer"}]},"early").block);
+  hooks.tool_result({toolName:"task",toolCallId:"swarm",isError:false},lead);
+  assert.ok(call(lead,"task",batch).block);
+  assert.equal(call(lead,"task",{tasks:[{agent:"reviewer"}]},"final").input.tasks.length,1);
+  assert.ok(call(lead,"task",batch).block);
+  const reviewer = ctx("Review",arm==="astra"?astra:deepseek);
+  await hooks.session_start({},reviewer);
+  assert.deepEqual(enabled,["audit_shell"]);
+  assert.ok(!aborted);
+  hooks.message_end({message:{role:"assistant",stopReason:"error",errorStatus:402,
+    errorMessage:"secret",usage:{input:2,output:1,cacheRead:3,cacheWrite:0,totalTokens:6}}},reviewer);
   assert.ok(aborted);
-  assert.ok(hooks.tool_call({toolName:"audit_shell"},ctx).block);
-  assert.ok(hooks.tool_call({toolName:"web_search"},ctx).block);
+  assert.ok(call(lead,"audit_shell").block);
+  assert.equal(readFileSync(process.env.AUDIT_EVENTS+".stop","utf8"),"quota-exhausted");
+  assert.ok(!readFileSync(process.env.AUDIT_EVENTS,"utf8").includes("secret"));
+  console.log(arm, "passed role routing, permissions and quota stop");
 }
-const unassigned = ["task", "openai-researcher", "bravo-research-assistant"];
-for (const name of unassigned) assertBlocked(context(name, astra));
-for (const [name, model] of Object.entries(roles)) {
-  const ctx = context(name, model);
-  await hooks.session_start({},ctx);
-  const canSearch = name !== "main" && name !== "reviewer";
-  const allowed = new Set(["audit_shell"]);
-  if (canSearch) allowed.add("web_search");
-  if (name === "document-retriever") allowed.add("fetch_official").add("playwright_official");
-  if (name === "main" || name.endsWith("researcher")) allowed.add("task").add("wait");
-  if (name !== "main") {
-    const profile = readFileSync(`.omp/agents/${name}.md`, "utf8");
-    assert.equal(profile.match(/^name: (.+)$/m)[1], name);
-    assert.equal(profile.match(/^model: (.+)$/m)[1], model);
-    assert.doesNotMatch(visible(profile), identities);
-    if (name.endsWith("researcher")) {
-      const assistant = name.replace(/researcher$/, "research-assistant");
-      assert.equal(profile.match(/^spawns: (.+)$/m)[1], "[" + assistant + "]");
-    } else assert.doesNotMatch(profile, /^spawns:/m);
-    const retriever = name === "document-retriever";
-    const skills = profile.match(/^skills: \[(.+)\]$/m)[1].split(/,\s*/);
-    const autoload = profile.match(/^autoloadSkills: \[(.+)\]$/m)[1].split(/,\s*/);
-    assert.deepEqual(new Set(skills), retriever ? retrieverGuides : auditGuides);
-    assert.deepEqual(new Set(autoload), retriever ? retrieverGuides : new Set(["audit-public-statistics"]));
-    const listed = profile.match(/^tools: (.+)$/m)[1].split(/,\s*/);
-    // OMP provides wait at runtime for roles that can delegate.
-    assert.deepEqual(new Set(listed), new Set([...allowed].filter(tool => tool !== "wait")));
-  }
-  assert.deepEqual(new Set(pi.enabled), allowed);
-  for (const toolName of pi.getActiveTools()) {
-    assert.equal(!hooks.tool_call({toolName}, ctx)?.block, allowed.has(toolName));
-  }
-  const search = input => hooks.tool_call({toolName: "web_search", input}, ctx);
-  const query = {query: "site:gov.uk statistics", limit: 5};
-  for (const choice of [{}, {provider: "auto"}, {provider: "brave"}]) {
-    const decision = search({...query, ...choice});
-    if (canSearch) assert.deepEqual(decision, {input: {...query, provider: "brave"}});
-    else assert.equal(decision.block, true);
-  }
-  for (const override of [{provider: "hosted"}, {provider: "xai"}, {model: "web/hosted"}]) {
-    assert.equal(search({...query, ...override}).block, true);
-  }
-  for (const agent of [...Object.keys(roles), ...unassigned]) {
-    const ok = name === "main" ? ["document-retriever","reviewer",...Object.keys(teams).map(t=>t+"-researcher")].includes(agent)
-       : name.endsWith("researcher") && agent === name.slice(0,-2)+"-assistant";
-    assert.equal(!hooks.before_subagent_spawn({agent},ctx)?.block, ok);
-  }
-  const inspect = () => tools.playwright_official.execute("test", {url:"http://example.invalid/"}, undefined, undefined, ctx);
-  if (name === "document-retriever") {
-    const refused = await inspect();
-    assert.ok(refused.isError);
-    assert.match(refused.content[0].text, /HTTPS hostname/);
-  } else assert.throws(inspect, /unavailable/);
-  assert.equal(hooks.before_provider_request({},ctx),undefined);
-  const usage = {input:12, cacheRead:20, cacheWrite:0, output:8, totalTokens:40, reasoningTokens:3};
-  const message = {role:"assistant", usage:{...usage, ignored:"private"}, content:"private"};
-  hooks.message_end({message:{...message, role:"toolResult"}},ctx);
-  hooks.message_end({message},ctx);
-  assertBlocked({...ctx, model:{...ctx.model, id:"wrong"}});
-  assertBlocked({...ctx, model:{...ctx.model, provider:"wrong"}});
-  assertBlocked({...ctx, model:undefined});
-}
-console.log("All", Object.keys(roles).length, "role policies and profiles passed");
-const trace = readFileSync(process.env.AUDIT_EVENTS, "utf8");
-assert.ok(!trace.includes("private"));
-const usageRows = trace.trim().split("\n").map(JSON.parse).filter(row => row.event === "usage");
-assert.deepEqual(usageRows.map(row => row.role), Object.keys(roles));
-for (const row of usageRows) {
-  assert.equal(row.id, row.role);
-  assert.deepEqual(row.usage, {input:12,cacheRead:20,cacheWrite:0,output:8,totalTokens:40,reasoningTokens:3});
-}
-console.log("Per-response token records passed");
-const main = context("main", astra);
-const clockCheck = () => tools.audit_shell.execute("test",{command:"echo ok"},undefined,undefined,main);
-process.env.AUDIT_CLOCK_START = String(Date.UTC(2026,0,1,23,0)/1000);
-for (const value of ["2h", "120m", "7200s", "7200"]) {
-  process.env.AUDIT_TIME_LIMIT = value;
-  const result = await clockCheck();
-  assert.match(result.content[0].text,/sources 23:18:00.*drafts 00:00:00.*finals 00:30:00.*hard stop 01:00:00/);
-}
-delete process.env.AUDIT_TIME_LIMIT;
-assert.equal((await clockCheck()).content[0].text.trim(), "ok");
-console.log("Timed and untimed handoff checks passed");

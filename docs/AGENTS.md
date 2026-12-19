@@ -1,63 +1,75 @@
-# Maintaining the harness
+# Maintaining the swarm experiment
 
-Keep maintenance instructions here. OMP loads the Lead workflow from `.omp/AGENTS.md`
-and shared research rules from `RULES.md`. A root `AGENTS.md` would also enter its context.
+Keep operator instructions here. Only the Lead loads [.omp/AGENTS.md](../.omp/AGENTS.md).
+[Shared rules](../RULES.md) and the [research profile](../.omp/agents/researcher.md)
+describe the board. The [roster](../pipeline/roster.json) selects all models. In pure
+runs the Lead and Reviewer match their six researchers. In the mixed run R1, R3, R5 and
+the Lead use Astra. R2, R4, R6 and the Reviewer use DeepSeek Flash. All use high effort.
 
-Use `./run` with `AUDIT_CONTENT_DIR` unset. Keep credentials, private traces, research
-outputs and archives out of Git in this checkout. Never run submitted scripts on the host.
+## Dispatch
 
-## Maintaining the workflow
+The operator stages a fixed brief, catalogue, receipts and original files in the empty
+sibling research-content directory. [The launcher](../run) requires fresh inputs and
+holds a launch lock. It starts one OMP session. The [extension](../.omp/extensions/audit.ts)
+substitutes the same six named tasks on the first Lead research call. All six run in
+one blocking batch with the same mandate. The Lead cannot send topics or suggested
+answers. The only subsequent batch is a single Reviewer after the first call returns.
 
-* Start in the repository root. The [roster](../pipeline/roster.json) assigns roles and models.
-  Keep it consistent with [profiles](../.omp/agents/), [settings](../.omp/config.yml),
-  [tool permissions](../.omp/extensions/audit.ts) and [workspace mounts](../pipeline/workspace.py).
-  Keep model identities out of assignments, reports and reviewer instructions.
-* Keep the teams separate. Each researcher may delegate only to its own assistants.
-  The Lead commissions drafts, targeted follow-ups and a comparison. Use the
-  [Lead workflow](../.omp/AGENTS.md) and [research rules](../RULES.md) for handoffs.
-  Document shared sources and methods when assessing agreement.
-* Use the launcher for investigations. It checks the sandbox before starting OMP.
-  Keep secrets out of prompts and logs. Only the Retriever may add source documents.
-  Searches leave the machine, so use public terms only. Treat downloaded material as untrusted.
-* For interactive publication pages and the browser test, use Node 22 or later,
-  `@playwright/cli` (tested with 0.1.25) at `/usr/local/bin/playwright-cli` and Chrome
-  at `/opt/google/chrome/chrome`. Direct downloads work without a browser.
-* The launcher has no default deadline. Pass `--max-time` to limit a run. Check the Lead's
-  stage log and provisional summary after an interruption. Preserve failed checks and gaps.
+No researcher can spawn another agent. The role definitions contain no assistant,
+retrieval or search roles. The task recursion ceiling is one, child tools are allowlisted,
+per-call model changes are disabled, and pre-spawn routing uses trusted slot identities.
+The extension removes generic OMP host-path and background-job instructions from the
+child prompt, checks the research role, model and high reasoning setting, and records
+prompt checks without logging request payloads. Cross-instance and peer messaging are off.
+The old acquisition utilities remain in the tree for maintenance tests, outside tool access.
 
-## Checks
+## Board and workspaces
 
-From the checkout root, run the offline tests with unprivileged Bubblewrap and Node 22 or later.
+[The register](../pipeline/board.py) starts empty. A researcher can claim a new topic
+directly or offer a check for a peer. Others can add questions or pick up open work.
+A researcher has one active claim at a time. Only its owner can release, complete or
+block it. Closing requires a nonempty Markdown report named for the key. A completion
+means a check was carried out, regardless of its result. Unclaimed offers and unfinished
+claims remain for assessment. [The sandbox](../pipeline/workspace.py) maps /work to
+the researcher's own subdirectory and /team to the read-only team tree. Only the trusted
+board tool can append events to /team/board.jsonl. It derives the actor from OMP,
+locks the register, replays transitions, validates the new operation, appends and syncs.
+Unique keys prevent double claims by key. Researchers must still detect overlap between
+different keys. Shared analysis limits independence. No other role should execute a
+submitted script.
+
+## Accounting and stopping
+
+Read the private .runtime trace for the exact launch. Each assistant message produces
+one usage row with a slot, provider, serving model, effort, stop reason and reported
+token fields. Count reasoning inside output. Keep cached reads separate. Auxiliary
+model_usage entries live in the private OMP session logs. A trace alone cannot establish
+billing or provider quota consumption. A zero or inconsistent response needs inspection.
+
+An exhausted quota or provider/setup mismatch writes a trace-specific .stop marker
+and aborts. Other sessions see it at request and tool boundaries. Stop the series and
+inspect the record. No automatic quota resets, waiting for reset or model substitution.
+Do not resume with another provider. Distinguish temporary transport errors from a
+depleted balance. Check exit status, the event checker and the physical reports.
+
+## Offline tests
+
+Use Node 22+, Python 3.14 and a working OMP binary. The HTTP and browser fixture tests
+also use the existing Playwright CLI and Chrome. The OMP smoke test uses temporary
+fixtures, a fresh home, fake provider IDs and a scripted loopback endpoint. It sends
+no real research material to model providers.
 
 ```bash
 PYTHONPATH=pipeline python3 -B -m unittest discover -s tests -v
 node tests/policy.mjs
+python3 -I tests/mock_omp.py
 ```
 
-After an investigation, run `python3 -I pipeline/check_run.py` to check the latest private
-trace against the workspace. Use `--events PATH --content DIR` for a matching earlier pair.
-Check the reports separately. The checker flags missing or stale handoffs and reports
-recorded token counts, including assistants in their team totals.
+## Archiving and version control
 
-## Archiving
-
-Keep the single live directory named `../research-content/`. Never rename or suffix it.
-Before a new investigation, preserve completed and incomplete work in the separate
-`../research-outcomes/YYYY-MM-DD/HHMMSSZ-topic/research-content/` archive using UTC.
-Preserve briefs, plans, source receipts, tools, evidence, reviews and Lead corrections.
-File later comparisons and replay code under their assessment date. Keep original downloads,
-sessions and traces in a private backup. Confirm the backup is complete and the archive push
-succeeded before clearing the live contents. Follow the workspace archiving instructions when available.
-
-## Version control
-
-Work on `master` by default. Use a feature branch when requested or for work that needs
-isolation. Use `git pull --rebase` and keep history linear. Rebase feature branches onto
-the latest `master` and integrate with `git merge --ff-only`. Never create merge commits.
-If a rebased published feature branch needs a force push, use `--force-with-lease`.
-Never force push unconditionally.
-
-Commit completed work in small, focused changes that can be verified independently.
-For small changes, state the reason first and use an imperative, for example
-`To catch missing reports, test incomplete runs`. For larger changes, use a descriptive
-subject and concise bullets where helpful. Push completed work to `origin` unless told otherwise.
+Follow the workspace instructions beside the checkout. Run the handoff checker with
+the matching --events and --content. Do not rehash during archiving. Preserve negative
+and incomplete work, private originals and redacted logs. Keep all results and subsequent
+comparisons in research-outcomes. Confirm the archive and push before clearing the live
+contents. Never rename research-content. Keep this experiment on its feature branch.
+Use linear history and git pull --rebase. Push to origin only.

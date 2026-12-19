@@ -6,12 +6,8 @@ import unittest
 
 from workspace import ROOT, SOURCES, BRIEF
 
-TEAMS = {"alpha": "02-alpha-research", "charlie": "04-charlie-research"}
-ROLE_WORK = {"main": "08-lead-summary", "reviewer": "07-review/work",
-             "document-retriever": "01-raw-official-documents/catalogue"}
-for alias, folder in TEAMS.items():
-    ROLE_WORK[f"{alias}-researcher"] = folder
-    ROLE_WORK[f"{alias}-research-assistant"] = folder
+TEAMS = {f"R{i}": f"02-swarm-research/R{i}" for i in range(1, 7)}
+ROLE_WORK = {"main": "08-lead-summary", "reviewer": "07-review/work", **TEAMS}
 
 
 class Boundaries(unittest.TestCase):
@@ -77,8 +73,6 @@ class Boundaries(unittest.TestCase):
         for name, folder in ROLE_WORK.items():
             with self.subTest(name=name):
                 output = "test -w /output" if name == "reviewer" else "test ! -e /output"
-                guide = ("test -r /skills/playwright-cli/SKILL.md" if name == "document-retriever"
-                         else "test ! -e /skills/playwright-cli")
                 self.ok(name, """
 test "$(cat /sources/source)" = public
 test "$(cat /brief/README.md)" = brief
@@ -94,27 +88,20 @@ test -z "${PRIVATE_TEST:-}"
 test -z "${BRAVE_API_KEY:-}"
 python -c 'import socket; assert not any(n != "lo" for i,n in socket.if_nameindex())'
 echo ok > /work/example
-""" + output + "\n" + guide)
+test ! -e /skills/playwright-cli
+""" + output)
                 self.assertEqual((self.content/folder/"example").read_text(), "ok\n")
                 (self.content/folder/"example").unlink()
 
     def test_separation(self):
         for role in ROLE_WORK:
             with self.subTest(role=role):
-                if role in ("main", "reviewer"):
-                    self.ok(role, "\n".join(
-                        f'test "$(cat /{name}/secret)" = {TEAMS[name]}\ntest ! -w /{name}/secret'
-                        for name in TEAMS))
-                else:
-                    self.ok(role, """
-test ! -w /brief/README.md
-test ! -e /review
-for alias in alpha charlie; do
-    test ! -e /"$alias"
-    ln -sf /"$alias"/secret /work/link
-    test ! -r /work/link
-done
-""")
+                self.ok(role, "\n".join(
+                    f'test "$(cat /team/{name}/secret)" = {TEAMS[name]}\ntest ! -w /team/{name}/secret'
+                    for name in TEAMS))
+                self.ok(role, "test ! -w /brief/README.md && test ! -w /team/board.jsonl")
+                if role in TEAMS:
+                    self.ok(role, "test ! -e /review && test ! -e /output")
         self.ok("reviewer", """
 test ! -w /brief/README.md
 test ! -e /review
@@ -123,7 +110,7 @@ echo '[Evidence](../work/verify.txt)' > /output/review.md
 test "$(cat /output/../work/verify.txt)" = checked
 """)
         self.ok("main", """
-test -w /brief/README.md
+test ! -w /brief/README.md
 test "$(cat /review/output/review.md)" = '[Evidence](../work/verify.txt)'
 test "$(cat /review/output/../work/verify.txt)" = checked
 test ! -w /review/output/review.md
@@ -137,13 +124,13 @@ test ! -w /review/work/verify.txt
         self.assertNotEqual(self.call("reviewer", "true").returncode, 0)
 
     def test_unknown_roles_actions_and_symlinks(self):
-        self.assertNotEqual(self.call("unassigned-researcher", "true").returncode, 0)
+        self.assertNotEqual(self.call("alpha-research-assistant", "true").returncode, 0)
         self.assertIn("Action unavailable", self.call("main", "https://example.invalid", "fetch").stderr)
-        denied = self.call("alpha-researcher", "{}", "playwright")
+        denied = self.call("R1", "{}", "playwright")
         self.assertIn("Action unavailable", denied.stderr)
         source = self.content / SOURCES
         source.rename(self.content / "saved")
-        source.symlink_to(self.content / TEAMS["charlie"])
-        self.assertNotEqual(self.call("alpha-researcher", "true").returncode, 0)
+        source.symlink_to(self.content / TEAMS["R2"])
+        self.assertNotEqual(self.call("R1", "true").returncode, 0)
         proc = subprocess.run(self.runner + ["prepare"], env=self.env, capture_output=True)
         self.assertNotEqual(proc.returncode, 0)

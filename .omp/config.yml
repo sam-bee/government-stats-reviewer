@@ -1,28 +1,25 @@
-# Credentials stay in OMP's login store or local environment.
-modelProviderOrder: [openai-codex, openai, deepseek]
-modelRoles:
-  default: openai-codex/gpt-6.3-astra:high
-  web: web/brave
-providers:
-  webKeyless: false
-  # Enables the per-request Brave pin enforced by the audit extension.
-  webSearchProviderChoice: true
+# The launcher selects the Lead. The extension assigns all child models from the roster.
+modelProviderOrder: [openai-codex, deepseek]
 retry:
+  waitForUsageReset: false
   modelFallback: false
   fallbackChains:
-    web: []
     default: []
-
+codexResets:
+  autoRedeem5h: "no"
+  autoRedeemWeekly: "no"
+  expirySalvage: false
 task:
   batch: true
   structured: false
   isolation:
     enabled: false
-  maxRecursionDepth: 2
+  maxRecursionDepth: 1
   maxConcurrency: 6
   workerThreads: 0
   pendingJobs: block
   speculativeLaunch: false
+  completionProbe: false
   peerMessaging: false
   crossInstance: false
   perCallModel: "off"
@@ -36,3 +33,5 @@ autolearn:
   enabled: false
 tools:
   commands: false
+dev:
+  autoqa: false

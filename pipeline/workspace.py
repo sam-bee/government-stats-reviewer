@@ -6,21 +6,14 @@ import sys
 # Python -I omits the script directory. Import from the trusted pipeline only.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workspace_layout import (
-    BRIEF, CATALOGUE, DEFAULT_CONTENT, RETRIEVER, REVIEW, REVIEW_OUTPUT,
-    REVIEW_WORK, ROOT, ROSTER, SOURCES, SUMMARY, TEAM_DIRS, TEAMS,
+    BOARD, BRIEF, CATALOGUE, DEFAULT_CONTENT, REVIEW, REVIEW_OUTPUT,
+    REVIEW_WORK, ROOT, ROSTER, SOURCES, SLOTS, SUMMARY, SWARM, TEAM_DIRS,
 )
 sys.path.pop(0)
 
 CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or DEFAULT_CONTENT)
 CONTENT = CONTENT.parent.resolve() / CONTENT.name
-ROLE_WORK = {"main": SUMMARY, RETRIEVER: CATALOGUE, "reviewer": REVIEW_WORK}
-SKILL_ROLES = set(ROLE_WORK)
-for name, team in ROSTER["teams"].items():
-    for suffix in ("researcher", "research-assistant"):
-        role = f"{name}-{suffix}"
-        ROLE_WORK[role] = team["folder"]
-        if team["skills"]:
-            SKILL_ROLES.add(role)
+ROLE_WORK = {"main": SUMMARY, "reviewer": REVIEW_WORK, **{slot: f"{SWARM}/{slot}" for slot in SLOTS}}
 
 
 def directory(relative):
@@ -34,11 +27,11 @@ def prepare():
     """Create the standard project layout without replacing existing work."""
     if CONTENT.name != ROSTER["defaultContent"] or CONTENT.is_symlink():
         raise ValueError("Use a real directory named research-content. Never rename or link it.")
-    if any(path.name not in TEAMS.values() for path in CONTENT.glob("??-*-research")):
+    if any(path.name != SWARM for path in CONTENT.glob("??-*-research")):
         raise ValueError("Different team folders found. Archive the contents of research-content first.")
-    folders = [BRIEF, SOURCES, REVIEW_OUTPUT, *dict.fromkeys(ROLE_WORK.values())]
-    for team in TEAMS.values():
-        folders.extend(f"{team}/{child}" for child in TEAM_DIRS)
+    folders = [BRIEF, SOURCES, CATALOGUE, REVIEW_OUTPUT, *ROLE_WORK.values()]
+    for slot in SLOTS:
+        folders.extend(f"{SWARM}/{slot}/{child}" for child in TEAM_DIRS)
     for item in folders:
         path = CONTENT / item
         if path.resolve() != path:
@@ -46,6 +39,11 @@ def prepare():
     for item in folders:
         path = CONTENT / item
         path.mkdir(parents=True, exist_ok=True)
+    board = CONTENT / BOARD
+    if board.resolve() != board:
+        raise ValueError("Unexpected board link")
+    if not board.exists():
+        board.touch(exist_ok=False)
 
 
 def sandbox(role, command):
@@ -59,20 +57,15 @@ def sandbox(role, command):
         "--ro-bind", str(ROOT / ".venv"), "/venv",
         "--ro-bind", str(ROOT / "RULES.md"), "/RULES.md",
         "--ro-bind", directory(SOURCES), "/sources",
-        "--bind" if role == "main" else "--ro-bind", directory(BRIEF), "/brief",
+        "--ro-bind", directory(BRIEF), "/brief",
+        "--ro-bind", directory(SWARM), "/team",
         "--bind", directory(ROLE_WORK[role]), "/work",
     ]
-    if role in SKILL_ROLES:
-        args += ["--tmpfs", "/skills"]
-        for skill in sorted((ROOT / ".omp/skills").iterdir()):
-            if skill.name == "playwright-cli" and role != RETRIEVER:
-                continue
-            if skill.is_dir() and not skill.is_symlink():
-                args += ["--ro-bind", str(skill), "/skills/" + skill.name]
-        args += ["--remount-ro", "/skills"]
-    if role in ("main", "reviewer"):
-        for name, folder in TEAMS.items():
-            args += ["--ro-bind", directory(folder), "/" + name]
+    args += ["--tmpfs", "/skills"]
+    for skill in sorted((ROOT / ".omp/skills").iterdir()):
+        if skill.is_dir() and not skill.is_symlink():
+            args += ["--ro-bind", str(skill), "/skills/" + skill.name]
+    args += ["--remount-ro", "/skills"]
     if role == "reviewer":
         args += ["--bind", directory(REVIEW_OUTPUT), "/output"]
     if role == "main":
@@ -99,11 +92,6 @@ def main():
         raise ValueError("Unknown role")
     if action == "shell":
         args = sandbox(role, value)
-    elif role == RETRIEVER and action == "fetch":
-        os.chdir(directory(SOURCES))
-        args = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/audit_fetch.py"), value]
-    elif role == RETRIEVER and action == "playwright":
-        args = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/audit_playwright.py"), value]
     else:
         raise ValueError("Action unavailable to this role")
     os.execve(args[0], args, {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
