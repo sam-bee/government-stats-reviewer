@@ -1,9 +1,16 @@
 # The launcher selects the Lead. The extension assigns all child models from the roster.
 modelProviderOrder: [openai-codex, deepseek, mistral]
+modelRoles:
+  web: web/brave
+providers:
+  webKeyless: false
+  # Enables the per-request Brave pin enforced by the audit extension.
+  webSearchProviderChoice: true
 retry:
   waitForUsageReset: false
   modelFallback: false
   fallbackChains:
+    web: []
     default: []
 codexResets:
   autoRedeem5h: "no"
