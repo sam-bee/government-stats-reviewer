@@ -1,23 +1,29 @@
-# Two-team audit harness
+# Public Data Research Harness
 
-One OpenAI GPT-6.3 Astra Lead launches two six-person teams together on the same
-frozen evidence. Each team has a private board and workspaces. A single DeepSeek
-Flash Reviewer reconciles their work after both finish. The Lead writes the summary.
+Ask a question about UK public statistics. One OpenAI GPT-6.3 Astra Lead agrees the brief with
+you, dispatches a DeepSeek Flash Document Retriever to collect and catalogue official sources
+when needed, and launches two isolated six-person research teams concurrently. Each team
+self-organises on a private board in separate workspaces. A single DeepSeek Flash Reviewer
+reconciles and verifies their work offline after both teams finish, and the Lead writes the
+final summary.
 
 | Model | Foxtrot | Hotel | Shared roles |
 |---|---|---|---|
 | OpenAI GPT-6.3 Astra | F1, F4 high | H1, H4 high | Lead high |
-| DeepSeek Flash | F2, F5 high | H2, H5 high | Reviewer high |
+| DeepSeek Flash | F2, F5 high | H2, H5 high | Document Retriever max, Reviewer high |
 | Mistral 5 Nano | F3, F6 high | H3, H6 max | — |
 
-The [roster](pipeline/roster.json) fixes all 14 assignments. Both teams choose
-their own questions. Only the Lead and Reviewer can read both sets of results.
+The [roster](pipeline/roster.json) fixes all 15 assignments. Both teams choose their own
+questions and coordinate on private boards. Only the Lead and Reviewer can read both sets of
+results.
 
 ## Run on Linux
 
 Install [Oh My Pi 19.7.0](https://github.com/can1357/oh-my-pi/tree/v19.7.0), Python 3.14
 with venv, Bubblewrap with unprivileged namespaces, Poppler utilities, ripgrep, unzip,
-flock and jq. No web search key is needed.
+flock and jq. For interactive publisher pages (`playwright_official`), also install Node 22+,
+`@playwright/cli` (at `/usr/local/bin/playwright-cli`) and Chrome (at
+`/opt/google/chrome/chrome`); direct HTTPS downloads work without Playwright or Chrome.
 
 ```bash
 python3 -m venv .venv
@@ -26,24 +32,32 @@ python3 -m venv .venv
 
 Sign in to OpenAI Codex in OMP. Set `DEEPSEEK_API_KEY` and `MISTRAL_API_KEY` in
 the environment or the ignored `.env` in this checkout. The launcher can also
-use the Mistral credential saved in OMP. See [.env.example](.env.example).
+use a Mistral credential saved in OMP. Optionally set `BRAVE_API_KEY` to enable Brave web
+search for the Document Retriever and researchers. See [`.env.example`](.env.example).
 Use a [Mistral Studio API key](https://docs.mistral.ai/admin/identity-access/api-keys)
-with API credit. The harness registers Nano without changing your OMP profile.
+with API credit. The harness registers Mistral 5 Nano without changing your OMP profile.
 
-Stage a clean evidence pack with a brief, catalogue, originals and normalized receipts
-in the fixed sibling `../research-content/` directory. The benchmark recipe and
-withheld key belong in the outcomes repository. Run from this checkout with
-`AUDIT_CONTENT_DIR` unset.
+Run from this checkout with `AUDIT_CONTENT_DIR` unset. The live workspace is always the fixed
+sibling `../research-content/` directory. No pre-staged evidence pack is required—the Lead
+writes the brief and dispatches the Document Retriever to acquire official sources—though an
+existing brief and accepted sources for the same investigation can be resumed in place.
 
 ```bash
 ./run
 ```
 
-OMP enforces a 110-minute deadline by default. To change the duration, use
-`./run --max-time 90m` with the desired number of minutes. The displayed targets
-for the researchers and Reviewer use 7/11 and 10/11 of that budget. Agents may finish
-earlier. Team files are under `02-foxtrot-research/` and `03-hotel-research/` in
-the live workspace. Read `../research-content/08-lead-summary/summary.md` and run
-`python3 -I pipeline/check_run.py` after the process ends. Archive each run
-before staging another evidence pack. Read [the implementation
-notes](docs/AGENTS.md) for the board, safeguards, testing and accounting.
+`./run` starts an interactive conversation with the Lead by default and passes through OMP CLI
+flags when wanted, such as `./run --max-time 110m` for a timed session or
+`./run --max-time 110m --print 'Audit ...'` for an unattended run. When `--max-time` is set,
+the harness displays UTC handoff targets to pace retrieval, research, review and summary;
+agents may finish earlier.
+
+Official sources and the catalogue are stored in `../research-content/01-raw-official-documents/`,
+team files under `../research-content/02-foxtrot-research/` and
+`../research-content/03-hotel-research/`, and the review at
+`../research-content/07-review/output/review.md`. Read
+`../research-content/08-lead-summary/summary.md` and run `python3 -I pipeline/check_run.py`
+after the process ends. Archive the contents of `../research-content/` before starting a
+different investigation (never rename the directory itself). Read
+[the implementation notes](docs/AGENTS.md) for dispatch, retrieval, boards, safeguards, testing
+and accounting.

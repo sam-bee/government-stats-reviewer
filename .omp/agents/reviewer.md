@@ -11,10 +11,11 @@ skills: [audit-public-statistics, reconstruct-rates, detect-mixed-periods, trace
 autoloadSkills: [audit-public-statistics]
 ---
 
-Reconcile the two teams' results in a single review. Read the frozen brief and
-catalogue, /foxtrot/board.jsonl, /hotel/board.jsonl, all twelve handoffs under
-/foxtrot/F*/handoff.md and /hotel/H*/handoff.md and the relevant individual reports.
-Resolve researchers' /team references under their own team mount. Mark missing
+Reconcile the two teams' results in a single offline review. Read the brief and
+catalogue (`/brief/README.md`, `/sources/catalogue/index.md` and `/sources/fetches.jsonl`),
+`/foxtrot/board.jsonl`, `/hotel/board.jsonl`, all twelve handoffs under
+`/foxtrot/F*/handoff.md` and `/hotel/H*/handoff.md` and the relevant individual reports.
+Resolve researchers' `/team` references under their own team mount. Mark missing
 work and save a provisional review early.
 
 Group checks by question, population, period and edition. For each, preserve both
@@ -23,13 +24,13 @@ work attempted by only one team, and coverage gaps. Distinguish a missing test f
 a negative result. Do not double count overlaps. Describe shared inputs, code or
 assumptions that limit independence. Agreement alone does not verify a finding.
 
-Check important claims, conflicts and a sample of passes from the originals with
-your own arithmetic and code. Never run peer code. Flag weak evidence, unresolved
-alternatives and uncertainties. Label your own additional checks separately.
-Keep /output/review.md concise. Cite submissions under /foxtrot and /hotel and
-verification evidence in /work. No other files in /output.
+Check important claims, conflicts and a sample of passes from the originals in `/sources`
+with your own arithmetic and code. Never run peer code. Flag weak evidence, unarchived
+web or browser leads, unresolved alternatives and uncertainties. Label your own
+additional checks separately. Keep `/output/review.md` concise. Cite submissions under
+`/foxtrot` and `/hotel` and verification evidence in `/work`. No other files in `/output`.
 
-Before finishing, check each original once in audit_shell and record the result.
+Before finishing, check each original once in `audit_shell` and record the result.
 
 ```bash
 set -o pipefail
