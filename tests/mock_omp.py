@@ -144,7 +144,7 @@ def run(tmp, server):
         return subprocess.run(["./run",*args],cwd=code,env=env,stdin=subprocess.DEVNULL,
                               capture_output=True,text=True,timeout=85)
 
-    # Absent research-content is permitted by prepare_run.py; missing Mistral key fails before prepare().
+    # Missing Mistral key fails before workspace.py prepare creates research-content.
     missing = launch("--max-time", "1m", "--print", "Audit now.")
     assert missing.returncode and "MISTRAL_API_KEY" in missing.stderr
     assert not server.observed and not content.exists()
@@ -194,7 +194,7 @@ def run(tmp, server):
         assert len((content/folder/"board.jsonl").read_text().splitlines())==12
     assert (content/"07-review/output/review.md").exists()
     assert (content/"08-lead-summary/summary.md").exists()
-    subprocess.run(["python3", "-I", "pipeline/check_run.py", "--events", str(logs[0])], cwd=code, check=True)
+    subprocess.run(["python3", "-Es", "pipeline/check_run.py", "--events", str(logs[0])], cwd=code, check=True)
     print("Real OMP dispatch, retrieval, prompt, model, board and sandbox smoke test passed")
 
 

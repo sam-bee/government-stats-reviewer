@@ -59,18 +59,53 @@ export function timing(name) {
 function invoke(ctx, tool, value, signal) {
   const name = role(ctx);
   if (!matches(ctx) || !allowed(name).includes(tool)) throw new Error("Tool unavailable for this role");
+  const browser = tool === "playwright_official";
+  if (browser && (!existsSync("/opt/google/chrome/chrome") || !existsSync("/usr/local/bin/playwright-cli"))) {
+    record(ctx, "result", {tool, success: false});
+    return Promise.resolve({
+      content: [{type: "text", text: "Playwright inspection failed. Playwright CLI or Chrome unavailable"}],
+      details: {success: false}, isError: true,
+    });
+  }
   const env = {PATH: "/usr/bin:/bin", LANG: "C.UTF-8"};
   if (process.env.AUDIT_CONTENT_DIR) env.AUDIT_CONTENT_DIR = process.env.AUDIT_CONTENT_DIR;
-  const action = {audit_shell: "shell", fetch_official: "fetch", playwright_official: "playwright"}[tool];
-  const args = tool === "audit_board"
-    ? ["-I", join(ctx.cwd, "pipeline/board.py"), name, JSON.stringify(value)]
-    : ["-I", join(ctx.cwd, "pipeline/workspace.py"), name, action, value];
-  const browser = tool === "playwright_official";
-  const limits = browser ? {maxBuffer: Infinity} : {timeout: 125000, maxBuffer: 1024 * 1024};
+  let cmd = "/usr/bin/python3";
+  let args;
+  const opts = {
+    env, signal, timeout: 125000, maxBuffer: browser ? Infinity : 1024 * 1024,
+    killSignal: "SIGKILL", encoding: "utf8",
+  };
+  if (tool === "audit_board") {
+    args = ["-Es", join(ctx.cwd, "pipeline/board.py"), name, JSON.stringify(value)];
+  } else if (tool === "audit_shell") {
+    args = ["-Es", join(ctx.cwd, "pipeline/workspace.py"), name, "shell", value];
+  } else if (tool === "fetch_official") {
+    const contentDir = process.env.AUDIT_CONTENT_DIR || join(ctx.cwd, "..", roster.defaultContent);
+    opts.cwd = join(contentDir, "01-raw-official-documents");
+    args = ["-Es", join(ctx.cwd, "pipeline/audit_fetch.py"), value];
+  } else if (browser) {
+    cmd = "/usr/bin/bwrap";
+    args = [
+      "--die-with-parent", "--unshare-all", "--share-net", "--new-session", "--clearenv",
+      "--ro-bind", "/usr", "/usr",
+      "--symlink", "usr/bin", "/bin", "--symlink", "usr/lib", "/lib", "--symlink", "usr/lib64", "/lib64",
+      "--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf",
+      "--ro-bind", "/etc/ssl/certs", "/etc/ssl/certs",
+      "--ro-bind", "/etc/nsswitch.conf", "/etc/nsswitch.conf",
+      "--ro-bind", "/etc/hosts", "/etc/hosts",
+      "--ro-bind", "/opt/google/chrome", "/chrome",
+      "--ro-bind", join(ctx.cwd, "pipeline/snapshot.cjs"), "/snapshot.cjs",
+      "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+      "--setenv", "HOME", "/tmp", "--setenv", "LANG", "C.UTF-8", "--setenv", "PATH", "/usr/bin:/bin",
+      "--chdir", "/tmp", "--", "/usr/bin/prlimit", "--core=0", "--",
+      "/usr/bin/node", "/snapshot.cjs", value,
+    ];
+  } else {
+    throw new Error("Tool unavailable for this role");
+  }
   const stamped = tool === "audit_shell" || tool === "audit_board";
   return new Promise(resolve => {
-    execFile("/usr/bin/python3", args, {env, signal, ...limits,
-      killSignal: "SIGKILL", encoding: "utf8"}, (err, stdout, stderr) => {
+    execFile(cmd, args, opts, (err, stdout, stderr) => {
       record(ctx, "result", {tool, success: !err});
       const text = [stdout, stderr].filter(Boolean).join("\n");
       const prefix = err ? "Failed (" + (err.code ?? err.signal ?? "interrupted") + ")\n" : "";

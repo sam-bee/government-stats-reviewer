@@ -1,4 +1,3 @@
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -24,7 +23,7 @@ class Boundaries(unittest.TestCase):
         self.content = Path(tmp).resolve() / "research-content"
         self.env = dict(os.environ, AUDIT_CONTENT_DIR=str(self.content), PRIVATE_TEST="hidden",
                         MISTRAL_API_KEY="fixture-only")
-        self.runner = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/workspace.py")]
+        self.runner = ["/usr/bin/python3", "-Es", str(ROOT / "pipeline/workspace.py")]
         prepared = subprocess.check_output(self.runner + ["prepare"], env=self.env, text=True)
         self.assertEqual(prepared.strip(), str(self.content))
         for team in TEAMS.values():
@@ -43,7 +42,7 @@ class Boundaries(unittest.TestCase):
     def test_isolated_scripts_use_the_trusted_layout(self):
         (self.content / "workspace_layout.py").write_text("raise AssertionError('untrusted import')")
         env = dict(self.env, PYTHONPATH=str(self.content))
-        checker = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/check_run.py"), "--help"]
+        checker = ["/usr/bin/python3", "-Es", str(ROOT / "pipeline/check_run.py"), "--help"]
         for command in (self.runner + ["prepare"], checker):
             subprocess.run(command, cwd=self.content, env=env, check=True, capture_output=True)
 
@@ -159,40 +158,29 @@ test ! -w /review/work/verify.txt
 
     def test_role_actions(self):
         for role in ROLE_WORK:
-            if role == "document-retriever":
-                continue
-            with self.subTest(action="fetch", denied_role=role):
-                denied = self.call(role, "http://example.invalid", "fetch")
-                self.assertNotEqual(denied.returncode, 0)
-                self.assertIn("Action unavailable", denied.stderr)
-        fetched = self.call("document-retriever", "http://example.invalid", "fetch")
-        self.assertNotEqual(fetched.returncode, 0)
-        self.assertNotIn("Action unavailable", fetched.stderr)
-        payload = json.loads(fetched.stdout)
-        self.assertFalse(payload["ok"])
-        self.assertIn("HTTPS hostname", payload["error"])
-        self.assertTrue((self.content / SOURCES / "fetches.jsonl").is_file())
-
-        for role in ("main", "reviewer"):
-            with self.subTest(action="playwright", denied_role=role):
-                denied = self.call(role, '{"url": "http://example.invalid"}', "playwright")
-                self.assertNotEqual(denied.returncode, 0)
-                self.assertIn("Action unavailable", denied.stderr)
-        for role in ("document-retriever", *TEAMS):
-            with self.subTest(action="playwright", allowed_role=role):
-                inspected = self.call(role, '{"url": "http://example.invalid"}', "playwright")
-                self.assertNotEqual(inspected.returncode, 0)
-                self.assertNotIn("Action unavailable", inspected.stderr)
-                self.assertIn("Playwright inspection failed.", inspected.stdout)
-                self.assertIn("HTTPS hostname", inspected.stdout)
+            for action, value in (
+                ("fetch", "http://example.invalid"),
+                ("playwright", '{"url": "http://example.invalid"}'),
+                ("unknown", "true"),
+            ):
+                with self.subTest(role=role, action=action):
+                    denied = self.call(role, value, action)
+                    self.assertNotEqual(denied.returncode, 0)
+                    self.assertIn("Action unavailable", denied.stderr)
 
     def test_unknown_roles_actions_and_symlinks(self):
         self.assertNotEqual(self.call("foxtrot-research-assistant", "true").returncode, 0)
         self.assertIn("Action unavailable", self.call("document-retriever", "true", "unknown").stderr)
+        stray = self.content / TEAMS["F1"] / "notes" / "link"
+        stray.symlink_to("/etc/hosts")
+        proc = subprocess.run(self.runner + ["prepare"], env=self.env, text=True, capture_output=True)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertIn("Unexpected symlink", proc.stderr)
+        stray.unlink()
         source = self.content / SOURCES
         source.rename(self.content / "saved")
         source.symlink_to(self.content / TEAMS["F2"])
         self.assertNotEqual(self.call("F1", "true").returncode, 0)
-        self.assertNotEqual(self.call("document-retriever", "http://example.invalid", "fetch").returncode, 0)
-        proc = subprocess.run(self.runner + ["prepare"], env=self.env, capture_output=True)
+        self.assertNotEqual(self.call("document-retriever", "true").returncode, 0)
+        proc = subprocess.run(self.runner + ["prepare"], env=self.env, text=True, capture_output=True)
         self.assertNotEqual(proc.returncode, 0)

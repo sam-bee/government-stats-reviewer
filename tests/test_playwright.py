@@ -1,91 +1,154 @@
 """Exercise the real Playwright renderer with offline publisher fixtures."""
+import json
+from pathlib import Path
+import subprocess
 from unittest import TestCase
-from unittest.mock import patch
 from urllib.parse import urljoin
 
-import audit_playwright as pw
-from http_fixture import response
-
+SCRIPT = Path(__file__).resolve().parent.parent / "pipeline/snapshot.cjs"
 URL = "https://www.gov.uk/release"
 
 
+def run_node(*args):
+    return subprocess.run(["/usr/bin/node", *args], capture_output=True, text=True, check=False)
+
+
 class PlaywrightTests(TestCase):
-    def setUp(self):
-        self.request = self.enterContext(patch.object(pw.fetch, "request"))
+    def test_invalid_inputs_fail_before_browser(self):
+        invalid_urls = (
+            "http://www.gov.uk/",
+            "https://localhost/",
+            "https://127.0.0.1/",
+            "https://user:pass@www.gov.uk/",
+            "https://www.gov.uk:8443/",
+            URL + "?token=private",
+            URL + "?api%5Fkey=secret",
+            "https://www.gov.uk/a\\b",
+            "https://www.gov.uk/café",
+        )
+        for url in invalid_urls:
+            proc = run_node(str(SCRIPT), json.dumps({"url": url}))
+            self.assertEqual(proc.returncode, 1, url)
+            self.assertTrue(proc.stdout.startswith("Playwright inspection failed."), proc.stdout)
+        for steps in ([{"name": "x", "script": "x"}], [{"name": ""}], [{"name": "Year", "option": ""}], "click"):
+            proc = run_node(str(SCRIPT), json.dumps({"url": URL, "steps": steps}))
+            self.assertEqual(proc.returncode, 1, repr(steps))
+            self.assertTrue(proc.stdout.startswith("Playwright inspection failed."), proc.stdout)
+        check_js = f"""
+        const {{ checked, inspect, MAX_REQUESTS }} = require({json.dumps(str(SCRIPT))});
+        if (MAX_REQUESTS !== 96) throw new Error("bad MAX_REQUESTS");
+        if (checked("https://www.gov.uk:443/a?q=%ZZ#frag") !== "https://www.gov.uk/a?q=%ZZ") throw new Error("bad checked");
+        (async () => {{
+          let msg = "";
+          try {{ await inspect("http://www.gov.uk/", [], {{executablePath: "/nonexistent"}}); }}
+          catch (e) {{ msg = e.message; }}
+          if (!msg.includes("HTTPS hostname")) throw new Error("unexpected: " + msg);
+        }})().catch(e => {{ console.error(e); process.exit(1); }});
+        """
+        proc = run_node("-e", check_js)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
 
-    def test_invalid_inputs_never_reach_network(self):
-        for url in ("http://www.gov.uk/", "https://localhost/", URL + "?token=private"):
-            with self.assertRaises(ValueError):
-                pw.snapshot(url)
-        for steps in ([{"name": "x", "script": "x"}], [{"name": ""}], "click"):
-            with self.assertRaises(ValueError):
-                pw.snapshot(URL, steps)
-        self.request.assert_not_called()
-
-    def test_redirect_and_resource_checks(self):
-        self.request.return_value = response(b"", status=302, Location="http://files.example.org/")
-        with self.assertRaisesRegex(ValueError, "HTTPS hostname"):
-            pw.PublicPage().get(URL)
-        self.request.assert_called_once()
-        self.request.return_value = response(b"pdf", "application/pdf")
-        with self.assertRaisesRegex(ValueError, "fetch_official"):
-            pw.PublicPage().get(URL)
-
-    def test_redirects_and_assets_share_one_budget(self):
-        broker = pw.PublicPage()
-        large = b"x" * (5 * 1024 * 1024)
-        self.request.side_effect = [
-            *(response(b"", status=302, Location=f"https://cdn.example.org/{n}") for n in range(7)),
-            response(large, "text/javascript"), response(b"more", "text/plain"),
-        ]
-        broker.get(URL)
-        self.assertEqual(broker.requests, pw.MAX_REQUESTS - 8)
-        self.assertEqual(broker.remaining, pw.MAX_BYTES - len(large))
-        broker.remaining = 3
-        with self.assertRaisesRegex(ValueError, "byte budget"):
-            broker.get(URL)
-        broker = pw.PublicPage()
-        self.request.side_effect = lambda *args, **kwargs: response(b"", status=302, Location="/loop")
-        self.request.reset_mock()
-        with self.assertRaisesRegex(ValueError, "request budget"):
-            broker.get(URL)
-        self.assertEqual(self.request.call_count, pw.MAX_REQUESTS)
-
-    def test_dynamic_download_link(self):
-        html = b"""
+    def test_dynamic_download_link_and_filters(self):
+        harness = f"""
+        const {{ inspect }} = require({json.dumps(str(SCRIPT))});
+        const html = `
         <html><body>
           <label>Year<select onchange="show()"><option>Choose</option><option>2018</option></select></label>
+          <img src="https://cdn.example.org/logo.png">
+          <iframe src="https://ads.example.org/embed"></iframe>
           <script src="https://cdn.example.org/app.js"></script>
-        </body></html>"""
-        script = b"""
-        fetch('/submit', {method:'POST',body:'no'}).catch(()=>{});
-        function show() {
+        </body></html>`;
+        const script = `
+        fetch('/submit', {{method:'POST',body:'no'}}).catch(()=>{{}});
+        fetch('https://www.gov.uk/leak?token=secret').catch(()=>{{}});
+        function show() {{
           if (location.hash !== '#downloads') return;
           const b = document.createElement('button');
           b.innerText = 'Show downloads';
-          b.onclick = async () => {
+          b.onclick = async () => {{
             history.pushState(null, '', '/edition/2018/');
             const path = await (await fetch('/files.json')).text();
             const a = document.createElement('a');
             a.innerText = 'Expenditure tables'; a.href = path;
             document.body.append(a);
-          };
+          }};
           document.body.append(b);
-        }"""
-        fixtures = {
-            "/release": response(b"", status=302, Location="/edition/"),
-            "/edition/": response(html, "text/html"),
-            "/app.js": response(script, "text/javascript"),
-            "/files.json": response(b"table.xlsx", "text/plain"),
-        }
-        self.request.side_effect = lambda url, **kwargs: fixtures[url.path]
-        result = pw.snapshot(URL + "#downloads", [{"name": "Year", "option": "2018"}, {"name": "Show downloads"}])
-        self.assertEqual(result["url"], "https://www.gov.uk/edition/#downloads")
+        }}`;
+        const fixtures = {{
+          "https://www.gov.uk/edition/": {{status: 200, contentType: "text/html", body: html}},
+          "https://cdn.example.org/app.js": {{status: 200, contentType: "text/javascript", body: script}},
+          "https://www.gov.uk/files.json": {{status: 200, contentType: "text/plain", body: "table.xlsx"}},
+        }};
+        const seen = [];
+        inspect(
+          "https://www.gov.uk/edition/#downloads",
+          [{{name: "Year", option: "2018"}}, {{name: "Show downloads"}}],
+          {{fulfill: req => {{ seen.push(req.url()); return fixtures[req.url()] ?? null; }}}}
+        ).then(result => console.log(JSON.stringify({{result, seen}})), err => {{ console.error(err); process.exit(1); }});
+        """
+        proc = run_node("-e", harness)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        result = payload["result"]
+        self.assertEqual(result["url"], "https://www.gov.uk/edition/2018/")
         self.assertEqual(result["base"], "https://www.gov.uk/edition/2018/")
         self.assertIn("Expenditure tables", result["snapshot"])
         link = result["snapshot"].split("/url: ")[1].splitlines()[0]
-        url = urljoin(result["base"], link)
-        self.assertEqual(url, "https://www.gov.uk/edition/2018/table.xlsx")
-        self.assertGreaterEqual(result["skipped"], 1)
-        self.assertEqual(self.request.call_args_list[2].args[0].hostname, "cdn.example.org")
-        self.assertEqual([call.args[0].path for call in self.request.call_args_list], list(fixtures))
+        self.assertEqual(urljoin(result["base"], link), "https://www.gov.uk/edition/2018/table.xlsx")
+        self.assertEqual(result["skipped"], 3)
+        self.assertEqual(payload["seen"], [
+            "https://www.gov.uk/edition/",
+            "https://cdn.example.org/app.js",
+            "https://www.gov.uk/files.json",
+        ])
+
+    def test_rejects_non_html_and_enforces_request_budget(self):
+        harness = f"""
+        const {{ inspect }} = require({json.dumps(str(SCRIPT))});
+        async function expectError(url, fulfill, pattern) {{
+          try {{
+            await inspect(url, [], {{fulfill}});
+            throw new Error("expected failure for " + url);
+          }} catch (err) {{
+            if (!pattern.test(err.message)) throw new Error("unexpected error: " + err.message);
+          }}
+        }}
+        (async () => {{
+          await expectError(
+            "https://www.gov.uk/report.pdf",
+            () => ({{status: 200, contentType: "application/pdf", body: Buffer.from("%PDF-1.4")}}),
+            /fetch_official/
+          );
+          await expectError(
+            "https://www.gov.uk/download",
+            () => ({{status: 200, headers: {{"content-type": "text/html", "content-disposition": "attachment; filename=a.html"}}, body: "<html><body>hi</body></html>"}}),
+            /fetch_official/
+          );
+          await expectError(
+            "https://www.gov.uk/missing",
+            () => ({{status: 404, contentType: "text/html", body: "<html><body>nope</body></html>"}}),
+            /fetch_official/
+          );
+          const seen = [];
+          const html = `<html><body><p>Budget</p><script>
+            fetch('/a').catch(()=>{{}});
+            fetch('/b').catch(()=>{{}});
+            fetch('/c').catch(()=>{{}});
+          </script></body></html>`;
+          const res = await inspect("https://www.gov.uk/budget", [], {{
+            maxRequests: 2,
+            fulfill: req => {{
+              seen.push(req.url());
+              return req.url().endsWith("/budget")
+                ? {{status: 200, contentType: "text/html", body: html}}
+                : {{status: 200, contentType: "text/plain", body: "ok"}};
+            }},
+          }});
+          console.log(JSON.stringify({{seen, skipped: res.skipped}}));
+        }})().catch(err => {{ console.error(err); process.exit(1); }});
+        """
+        proc = run_node("-e", harness)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        payload = json.loads(proc.stdout)
+        self.assertEqual(len(payload["seen"]), 2)
+        self.assertEqual(payload["skipped"], 2)

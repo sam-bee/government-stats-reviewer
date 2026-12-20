@@ -3,13 +3,10 @@ import os
 from pathlib import Path
 import sys
 
-# Python -I omits the script directory. Import from the trusted pipeline only.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workspace_layout import (
     BOARDS, BRIEF, CATALOGUE, DEFAULT_CONTENT, RETRIEVER, REVIEW, REVIEW_OUTPUT,
     REVIEW_WORK, ROOT, ROSTER, SOURCES, SUMMARY, TEAM_DIRS, TEAM_FOR, TEAMS, WORKSPACES,
 )
-sys.path.pop(0)
 
 CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or DEFAULT_CONTENT)
 CONTENT = CONTENT.parent.resolve() / CONTENT.name
@@ -25,8 +22,10 @@ def directory(relative):
 
 def prepare():
     """Create the standard project layout without replacing existing work."""
-    if CONTENT.name != ROSTER["defaultContent"] or CONTENT.is_symlink():
+    if CONTENT.name != ROSTER["defaultContent"] or CONTENT.is_symlink() or (CONTENT.exists() and not CONTENT.is_dir()):
         raise ValueError("Use a real directory named research-content. Never rename or link it.")
+    if CONTENT.exists() and any(p.is_symlink() for p in CONTENT.rglob("*")):
+        raise ValueError("Unexpected symlink in workspace")
     if any(path.name not in {team["folder"] for team in TEAMS.values()} for path in CONTENT.glob("??-*-research")):
         raise ValueError("Different team folders found. Archive the contents of research-content first.")
     folders = [BRIEF, SOURCES, REVIEW_OUTPUT, *ROLE_WORK.values()]
@@ -97,15 +96,9 @@ def main():
     role, action, value = sys.argv[1:]
     if role not in ROLE_WORK:
         raise ValueError("Unknown role")
-    if action == "shell":
-        args = sandbox(role, value)
-    elif role == RETRIEVER and action == "fetch":
-        os.chdir(directory(SOURCES))
-        args = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/audit_fetch.py"), value]
-    elif (role == RETRIEVER or role in TEAM_FOR) and action == "playwright":
-        args = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/audit_playwright.py"), value]
-    else:
+    if action != "shell":
         raise ValueError("Action unavailable to this role")
+    args = sandbox(role, value)
     os.execve(args[0], args, {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
 
 

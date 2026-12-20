@@ -7,9 +7,7 @@ from pathlib import Path
 import re
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workspace_layout import DEFAULT_CONTENT, TEAM_FOR, TEAMS, WORKSPACES
-sys.path.pop(0)
 
 
 def apply(tasks, event, team):

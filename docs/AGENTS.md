@@ -32,20 +32,19 @@ checks cannot establish API access, credit or provider behaviour.
 
 Use [`./run`](../run) from the checkout root with `AUDIT_CONTENT_DIR` unset. Live runs always
 use the fixed sibling `../research-content/` directory. The launcher holds a lock in
-`.runtime/launch.lock`, runs [`pipeline/prepare_run.py`](../pipeline/prepare_run.py), checks
-credentials and model/effort availability, creates any missing layout directories via
-[`pipeline/workspace.py`](../pipeline/workspace.py) `prepare`, runs a sandbox self-check and
-starts one OMP session.
+`.runtime/launch.lock`, reads the Lead model from [`pipeline/roster.json`](../pipeline/roster.json),
+checks credentials and model/effort availability, runs hygiene checks and creates any missing
+layout directories via [`pipeline/workspace.py`](../pipeline/workspace.py) `prepare`, runs a
+sandbox self-check and starts one OMP session.
 
 `./run` opens an interactive session by default and forwards optional OMP CLI flags such as
 `--max-time 110m` or `--print ...`. Untimed runs have no fixed deadline; when `--max-time` is
 passed, `AUDIT_CLOCK_START` and `AUDIT_TIME_LIMIT` drive the UTC handoff notices returned by
 sandboxed tools.
 
-`pipeline/prepare_run.py` runs hygiene checks on `../research-content/` without requiring a
-pre-staged frozen evidence pack. It rejects symlinks, foreign team folders and malformed
-existing files or receipts while permitting either a clean workspace or resuming the same
-investigation in place.
+`pipeline/workspace.py prepare` runs hygiene checks on `../research-content/` without requiring
+a pre-staged frozen evidence pack. It rejects symlinks and foreign team folders while permitting
+either a clean workspace or resuming the same investigation in place.
 
 Each `audit_shell` command runs inside a fresh offline Bubblewrap sandbox (`--unshare-all`,
 memory/CPU/file limits, read-only `/RULES.md`, `/venv` and `/skills`):
@@ -121,13 +120,12 @@ writes `/output/review.md`.
 
 ## Accounting, effort enforcement and stopping
 
-Run `python3 -I pipeline/check_run.py` after an investigation to inspect the latest private
+Run `python3 -Es pipeline/check_run.py` after an investigation to inspect the latest private
 `.runtime` trace against `../research-content/` (use `--events PATH --content DIR` for an
-earlier pair). The checker validates role/model/effort consistency, tool allowlists, phase
-ordering (any retrieval before research, twelve-way research overlap, review after research and
-Lead completion after review), separate board histories and reports, receipt hash verification
-and token totals. Team token subtotals (`Foxtrot`, `Hotel`) exclude the Lead, Document
-Retriever and Reviewer. Teams share host resources, provider quotas and possible cache hits.
+earlier pair). The checker prints a post-run summary of recorded token totals, flags any error
+or stop events in the trace, and checks key output artefacts and the Reviewer's `hash_check.txt`
+exit status. Team token subtotals (`Foxtrot`, `Hotel`) exclude the Lead, Document Retriever and
+Reviewer. Teams share host resources, provider quotas and possible cache hits.
 
 Each assistant message writes one `usage` row in the private `.runtime` trace with slot,
 provider, serving model, effort, stop reason and reported token fields (counting reasoning
@@ -156,7 +154,7 @@ to model providers.
 ```bash
 PYTHONPATH=pipeline python3 -B -m unittest discover -s tests -v
 node tests/policy.mjs
-python3 -I tests/mock_omp.py
+python3 -Es tests/mock_omp.py
 ```
 
 ## Archiving

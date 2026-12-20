@@ -56,7 +56,7 @@ Official sources and the catalogue are stored in `../research-content/01-raw-off
 team files under `../research-content/02-foxtrot-research/` and
 `../research-content/03-hotel-research/`, and the review at
 `../research-content/07-review/output/review.md`. Read
-`../research-content/08-lead-summary/summary.md` and run `python3 -I pipeline/check_run.py`
+`../research-content/08-lead-summary/summary.md` and run `python3 -Es pipeline/check_run.py`
 after the process ends. Archive the contents of `../research-content/` before starting a
 different investigation (never rename the directory itself). Read
 [the implementation notes](docs/AGENTS.md) for dispatch, retrieval, boards, safeguards, testing

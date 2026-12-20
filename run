@@ -11,7 +11,7 @@ test -x .venv/bin/python || { echo 'Prepare .venv first (see README).' >&2; exit
 mkdir -p .runtime
 exec 9>.runtime/launch.lock
 flock -n 9 || { echo 'A launch is already active' >&2; exit 1; }
-lead="$(python3 -I pipeline/prepare_run.py)"
+lead="$(jq -r '.models[.roles.main.model]' pipeline/roster.json)"
 # Resolve the same Studio key as OMP, including its local credential store.
 if [[ -z ${MISTRAL_API_KEY:-} ]]; then
   MISTRAL_API_KEY="$(omp token mistral 2>/dev/null)" || MISTRAL_API_KEY=
@@ -31,9 +31,9 @@ if ! omp models --no-extensions --extension "$PWD/.omp/extensions/audit.ts" --js
   echo "Missing a required model or reasoning level. Check OMP and provider credentials." >&2
   exit 1
 fi
-AUDIT_CONTENT_DIR="$(python3 -I pipeline/workspace.py prepare)"
+AUDIT_CONTENT_DIR="$(python3 -Es pipeline/workspace.py prepare)"
 export AUDIT_CONTENT_DIR
-python3 -I pipeline/workspace.py main shell 'test -r /RULES.md && python -c "import pandas, openpyxl, xlrd, pypdf, bs4"'
+python3 -Es pipeline/workspace.py main shell 'test -r /RULES.md && python -c "import pandas, openpyxl, xlrd, pypdf, bs4"'
 export AUDIT_EVENTS="$PWD/.runtime/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
 # Mirror an explicit OMP deadline for progress hints. Never supply a default time limit.
 export AUDIT_CLOCK_START="$(date -u +%s)"
