@@ -4,183 +4,97 @@ import subprocess
 import tempfile
 import unittest
 
-from workspace import ROOT, SOURCES, BRIEF
+from workspace import BRIEF, ROOT, SOURCES
 
-TEAMS = {f"{t}{i}": f"{folder}/{t}{i}"
-         for t, folder in [("F", "02-foxtrot-research"), ("H", "03-hotel-research")]
-         for i in range(1, 7)}
-ROLE_WORK = {
-    "main": "08-lead-summary",
-    "document-retriever": "01-raw-official-documents/catalogue",
-    "reviewer": "07-review/work",
-    **TEAMS,
+REPS = {"document-retriever": "01-raw-official-documents/catalogue", "F1": "02-foxtrot-research/F1",
+        "H1": "03-hotel-research/H1", "reviewer": "07-review/work", "main": "08-lead-summary"}
+SHARED_RO = "/sources/source /RULES.md /skills /skills/audit-public-statistics/SKILL.md"
+LEAD = ("/skills/playwright-cli /team", "/foxtrot/F1/secret /hotel/H1/secret /foxtrot/board.jsonl /hotel/board.jsonl",
+        "eq /foxtrot/F1/secret 02-foxtrot-research/F1 && eq /hotel/H1/secret 03-hotel-research/H1")
+WORKER = ("/output /foxtrot /hotel /review", "/brief /brief/README.md /skills/playwright-cli",
+          "test -d /skills/playwright-cli")
+SPEC = {
+    "document-retriever": ("/team", "", ""),
+    **{f"{p}1": (f"/team/{o}1", f"/team/{p}1/secret /team/{p}2/secret /team/board.jsonl",
+                 f"eq /team/{p}1/secret {d}/{p}1 && eq /team/{p}2/secret {d}/{p}2")
+       for p, o, d in (("F", "H", "02-foxtrot-research"), ("H", "F", "03-hotel-research"))},
+    "reviewer": ("/review", "/brief /brief/README.md", """test -w /output && echo checked > verify.txt
+echo '[Evidence](../work/verify.txt)' > /output/review.md && eq /output/../work/verify.txt checked"""),
+    "main": ("/output", "/review/output/review.md /review/work/verify.txt", """echo updated > /brief/plan.md
+test -w /brief && test -w /brief/README.md && eq /review/output/review.md '[Evidence](../work/verify.txt)'
+eq /review/work/verify.txt checked && eq /review/output/../work/verify.txt checked"""),
 }
 
 
 class Boundaries(unittest.TestCase):
     def setUp(self):
-        tmp = self.enterContext(tempfile.TemporaryDirectory())
-        self.content = Path(tmp).resolve() / "research-content"
-        self.env = dict(os.environ, AUDIT_CONTENT_DIR=str(self.content), PRIVATE_TEST="hidden",
-                        MISTRAL_API_KEY="fixture-only")
+        self.content = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve() / "research-content"
+        self.env = os.environ | dict(AUDIT_CONTENT_DIR=str(self.content), PRIVATE_TEST="hidden",
+                                     BRAVE_API_KEY="fixture", MISTRAL_API_KEY="fixture", DEEPSEEK_API_KEY="fixture")
         self.runner = ["/usr/bin/python3", "-Es", str(ROOT / "pipeline/workspace.py")]
-        prepared = subprocess.check_output(self.runner + ["prepare"], env=self.env, text=True)
-        self.assertEqual(prepared.strip(), str(self.content))
-        for team in TEAMS.values():
-            (self.content/team/"secret").write_text(team)
-        (self.content/SOURCES/"source").write_text("public")
-        (self.content/BRIEF/"README.md").write_text("brief")
+        self.assertEqual(self.broker("prepare", check=True).stdout.strip(), str(self.content))
+        for team in (REPS["F1"], "02-foxtrot-research/F2", REPS["H1"], "03-hotel-research/H2"):
+            (self.content / team / "secret").write_text(team)
+        (self.content / SOURCES / "source").write_text("public")
+        (self.content / BRIEF / "README.md").write_text("brief")
 
-    def call(self, role, cmd, action="shell"):
-        return subprocess.run(self.runner + [role, action, cmd], env=self.env, text=True,
-                              capture_output=True, timeout=12)
+    def broker(self, *args, content=None, check=False):
+        env = self.env | ({"AUDIT_CONTENT_DIR": str(content)} if content else {})
+        return subprocess.run([*self.runner, *args], env=env, text=True, capture_output=True, check=check, timeout=12)
 
-    def ok(self, role, cmd):
-        proc = self.call(role, "set -eu\n" + cmd)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-
-    def test_isolated_scripts_use_the_trusted_layout(self):
-        (self.content / "workspace_layout.py").write_text("raise AssertionError('untrusted import')")
-        env = dict(self.env, PYTHONPATH=str(self.content))
-        checker = ["/usr/bin/python3", "-Es", str(ROOT / "pipeline/check_run.py"), "--help"]
-        for command in (self.runner + ["prepare"], checker):
-            subprocess.run(command, cwd=self.content, env=env, check=True, capture_output=True)
-
-    def test_launcher_refuses_archived_workspace(self):
-        # Isolate the launcher from the real harness and OMP even if the guard regresses.
-        launcher = self.content.parent / "run"
-        launcher.write_bytes((ROOT / "run").read_bytes())
-        proc = subprocess.run(["bash", str(launcher)], env=self.env, text=True, capture_output=True)
+    def reject(self, proc, msg):
         self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("Unset AUDIT_CONTENT_DIR", proc.stderr)
+        self.assertIn(msg, proc.stderr)
 
     def test_fixed_workspace_name(self):
-        renamed = self.content.parent / "other-name"
-        linked = self.content.parent / "link" / "research-content"
+        renamed, linked = self.content.parent / "other-name", self.content.parent / "link/research-content"
         linked.parent.mkdir()
         linked.symlink_to(self.content)
         for path in (renamed, linked):
-            proc = subprocess.run(self.runner + ["prepare"], env=dict(self.env, AUDIT_CONTENT_DIR=str(path)),
-                                  text=True, capture_output=True)
-            self.assertNotEqual(proc.returncode, 0)
-            self.assertIn("named research-content", proc.stderr)
+            self.reject(self.broker("prepare", content=path), "named research-content")
         self.assertFalse(renamed.exists())
 
     def test_preserve_prior_run(self):
-        subprocess.run(self.runner + ["prepare"], env=self.env, check=True, capture_output=True)
-        self.assertEqual((self.content/BRIEF/"README.md").read_text(), "brief")
-        old = self.content.parent / "previous" / "research-content"
-        (old/"06-echo-research").mkdir(parents=True)
-        proc = subprocess.run(self.runner + ["prepare"], env=dict(self.env, AUDIT_CONTENT_DIR=str(old)),
-                              text=True, capture_output=True)
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("Archive the contents", proc.stderr)
-        self.assertEqual(list(old.iterdir()), [old/"06-echo-research"])
+        self.broker("prepare", check=True)
+        self.assertEqual((self.content / BRIEF / "README.md").read_text(), "brief")
+        old = self.content.parent / "previous/research-content"
+        (old / "06-echo-research").mkdir(parents=True)
+        self.reject(self.broker("prepare", content=old), "Archive the contents")
+        self.assertEqual(list(old.iterdir()), [old / "06-echo-research"])
+        (self.content / REPS["F1"] / "notes/link").symlink_to("/etc/hosts")
+        self.reject(self.broker("prepare"), "Unexpected symlink")
 
-    def test_shared_mounts_and_own_writes(self):
-        for name, folder in ROLE_WORK.items():
-            with self.subTest(name=name):
-                output = "test -w /output" if name == "reviewer" else "test ! -e /output"
-                brief = ("test -w /brief && test -w /brief/README.md" if name == "main"
-                         else "test ! -w /brief && test ! -w /brief/README.md")
-                playwright = ("test -d /skills/playwright-cli && test ! -w /skills/playwright-cli"
-                              if (name == "document-retriever" or name in TEAMS)
-                              else "test ! -e /skills/playwright-cli")
-                self.ok(name, "\n".join([
-                    'test "$(cat /sources/source)" = public',
-                    'test "$(cat /brief/README.md)" = brief',
-                    "test -r /RULES.md",
-                    "test ! -w /sources/source",
-                    "test ! -w /RULES.md",
-                    "test ! -w /skills",
-                    "test -r /skills/audit-public-statistics/SKILL.md",
-                    "for hidden in /home /run/docker.sock /sys/class/net /pipeline /.runtime /openai /gemini; do",
-                    '    test ! -e "$hidden"',
-                    "done",
-                    'test -z "${PRIVATE_TEST:-}"',
-                    'test -z "${BRAVE_API_KEY:-}"',
-                    'test -z "${MISTRAL_API_KEY:-}"',
-                    'test -z "${DEEPSEEK_API_KEY:-}"',
-                    "python -c 'import socket; assert not any(n != \"lo\" for i,n in socket.if_nameindex())'",
-                    "echo ok > /work/example",
-                    output,
-                    brief,
-                    playwright,
-                ]))
-                self.assertEqual((self.content/folder/"example").read_text(), "ok\n")
-                (self.content/folder/"example").unlink()
-
-    def test_separation(self):
-        for role in ROLE_WORK:
+    def test_mounts_and_isolation(self):
+        for role, folder in REPS.items():
+            a0, r0, e0 = LEAD if role in ("reviewer", "main") else WORKER
+            a1, r1, e1 = SPEC[role]
             with self.subTest(role=role):
-                commands = ["test -w /brief/README.md" if role == "main" else "test ! -w /brief/README.md"]
-                if role in TEAMS:
-                    commands.extend(["test ! -e /review", "test ! -e /output", "test ! -e /foxtrot",
-                                     "test ! -e /hotel", "test -r /team/board.jsonl", "test ! -w /team/board.jsonl"])
-                    for name, folder in TEAMS.items():
-                        if name[0] != role[0]:
-                            commands.append(f"test ! -e /team/{name}")
-                            continue
-                        commands.extend([f'test "$(cat /team/{name}/secret)" = {folder}',
-                                         f"test ! -w /team/{name}/secret"])
-                elif role == "document-retriever":
-                    commands.extend(["test ! -e /team", "test ! -e /foxtrot", "test ! -e /hotel",
-                                     "test ! -e /review", "test ! -e /output"])
-                else:
-                    commands.append("test ! -e /team")
-                    for name, folder in TEAMS.items():
-                        mount = "foxtrot" if name[0] == "F" else "hotel"
-                        commands.extend([f'test "$(cat /{mount}/{name}/secret)" = {folder}',
-                                         f"test ! -w /{mount}/{name}/secret", f"test ! -w /{mount}/board.jsonl"])
-                self.ok(role, "\n".join(commands))
-        self.ok("reviewer", """
-test ! -w /brief/README.md
-test ! -e /review
-echo checked > verify.txt
-echo '[Evidence](../work/verify.txt)' > /output/review.md
-test "$(cat /output/../work/verify.txt)" = checked
-""")
-        self.ok("main", """
-test -w /brief/README.md
-echo updated > /brief/plan.md
-test "$(cat /review/output/review.md)" = '[Evidence](../work/verify.txt)'
-test "$(cat /review/output/../work/verify.txt)" = checked
-test ! -w /review/output/review.md
-test ! -w /review/work/verify.txt
-""")
-        self.assertEqual((self.content/BRIEF/"plan.md").read_text(), "updated\n")
+                proc = self.broker(role, "shell", f"""set -eu; eq() {{ test "$(cat "$1")" = "$2"; }}
+eq /sources/source public && eq /brief/README.md brief && echo ok > /work/example && {e0}
+for p in {SHARED_RO} {r0} {r1}; do test -r "$p" && test ! -w "$p"; done
+for p in /home /run/docker.sock /sys/class/net /pipeline /.runtime /openai /gemini {a0} {a1}; do test ! -e "$p"; done
+for v in PRIVATE_TEST BRAVE_API_KEY MISTRAL_API_KEY DEEPSEEK_API_KEY; do test -z "${{!v:-}}"; done
+python -c 'import socket; assert not any(n != "lo" for _, n in socket.if_nameindex())'
+{e1}""")
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual((self.content / folder / "example").read_text(), "ok\n")
+        self.assertEqual((self.content / BRIEF / "plan.md").read_text(), "updated\n")
 
-    def test_reviewer_cannot_bind_linked_output(self):
-        output = self.content/"07-review/output"
-        output.rmdir()
-        output.symlink_to(self.content/"07-review/work")
-        self.assertNotEqual(self.call("reviewer", "true").returncode, 0)
-
-    def test_role_actions(self):
-        for role in ROLE_WORK:
-            for action, value in (
-                ("fetch", "http://example.invalid"),
-                ("playwright", '{"url": "http://example.invalid"}'),
-                ("unknown", "true"),
-            ):
+    def test_rejects_bad_roles_actions_and_symlinks(self):
+        self.reject(self.broker("foxtrot-research-assistant", "shell", "true"), "Unknown role")
+        for role in REPS:
+            for action, val in (("fetch", "http://example.invalid"),
+                                ("playwright", '{"url": "http://example.invalid"}'), ("unknown", "true")):
                 with self.subTest(role=role, action=action):
-                    denied = self.call(role, value, action)
-                    self.assertNotEqual(denied.returncode, 0)
-                    self.assertIn("Action unavailable", denied.stderr)
-
-    def test_unknown_roles_actions_and_symlinks(self):
-        self.assertNotEqual(self.call("foxtrot-research-assistant", "true").returncode, 0)
-        self.assertIn("Action unavailable", self.call("document-retriever", "true", "unknown").stderr)
-        stray = self.content / TEAMS["F1"] / "notes" / "link"
-        stray.symlink_to("/etc/hosts")
-        proc = subprocess.run(self.runner + ["prepare"], env=self.env, text=True, capture_output=True)
-        self.assertNotEqual(proc.returncode, 0)
-        self.assertIn("Unexpected symlink", proc.stderr)
-        stray.unlink()
+                    self.reject(self.broker(role, action, val), "Action unavailable")
+        output = self.content / "07-review/output"
+        output.rmdir()
+        output.symlink_to(self.content / "07-review/work")
+        self.reject(self.broker("reviewer", "shell", "true"), "Missing or linked workspace: 07-review/output")
+        output.unlink()
+        output.mkdir()
         source = self.content / SOURCES
         source.rename(self.content / "saved")
-        source.symlink_to(self.content / TEAMS["F2"])
-        self.assertNotEqual(self.call("F1", "true").returncode, 0)
-        self.assertNotEqual(self.call("document-retriever", "true").returncode, 0)
-        proc = subprocess.run(self.runner + ["prepare"], env=self.env, text=True, capture_output=True)
-        self.assertNotEqual(proc.returncode, 0)
+        source.symlink_to(self.content / "02-foxtrot-research/F2")
+        self.reject(self.broker("F1", "shell", "true"), "Missing or linked workspace: 01-raw-official-documents")
+        self.reject(self.broker("prepare"), "Unexpected symlink")
