@@ -3,8 +3,8 @@
   "main": {"folder": "08-lead-summary"},
   "reviewer": {"folder": "07-review"},
   "teams": {
-    "alpha": {"folder": "02-alpha-research", "slots": ["A1", "A2", "A3", "A4", "A5", "A6"]},
-    "charlie": {"folder": "03-charlie-research", "slots": ["C1", "C2", "C3", "C4", "C5", "C6"]}
+    "foxtrot": {"folder": "02-foxtrot-research", "slots": ["F1", "F2", "F3", "F4", "F5", "F6"]},
+    "golf": {"folder": "03-golf-research", "slots": ["G1", "G2", "G3", "G4", "G5", "G6"]}
   },
   "models": {
     "openai": "openai-codex/gpt-6.3-astra",
@@ -13,18 +13,18 @@
   },
   "roles": {
     "main":     {"model": "openai",   "effort": "high"},
-    "A1":       {"model": "openai",   "effort": "high"},
-    "A2":       {"model": "deepseek", "effort": "high"},
-    "A3":       {"model": "mistral",  "effort": "high"},
-    "A4":       {"model": "openai",   "effort": "high"},
-    "A5":       {"model": "deepseek", "effort": "high"},
-    "A6":       {"model": "mistral",  "effort": "high"},
-    "C1":       {"model": "openai",   "effort": "high"},
-    "C2":       {"model": "deepseek", "effort": "max"},
-    "C3":       {"model": "mistral",  "effort": "max"},
-    "C4":       {"model": "openai",   "effort": "high"},
-    "C5":       {"model": "deepseek", "effort": "max"},
-    "C6":       {"model": "mistral",  "effort": "max"},
+    "F1":       {"model": "openai",   "effort": "high"},
+    "F2":       {"model": "deepseek", "effort": "high"},
+    "F3":       {"model": "mistral",  "effort": "high"},
+    "F4":       {"model": "openai",   "effort": "high"},
+    "F5":       {"model": "deepseek", "effort": "high"},
+    "F6":       {"model": "mistral",  "effort": "high"},
+    "G1":       {"model": "openai",   "effort": "high"},
+    "G2":       {"model": "deepseek", "effort": "max"},
+    "G3":       {"model": "mistral",  "effort": "max"},
+    "G4":       {"model": "openai",   "effort": "high"},
+    "G5":       {"model": "deepseek", "effort": "max"},
+    "G6":       {"model": "mistral",  "effort": "max"},
     "reviewer": {"model": "deepseek", "effort": "high"}
   },
   "mistral": {

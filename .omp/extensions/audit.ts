@@ -76,7 +76,7 @@ const research = {
 const review = {
   context: "The single research batch has returned. Audit only the frozen inputs and submissions.",
   tasks: [{name: "Review", agent: "reviewer",
-    task: "Reconcile /alpha and /charlie. Check both boards and all twelve handoffs against /brief/README.md. Follow the Reviewer instructions including the final receipt check.",
+    task: "Reconcile /foxtrot and /golf. Check both boards and all twelve handoffs against /brief/README.md. Follow the Reviewer instructions including the final receipt check.",
     solutionSpace: "Select important claims and passes to test independently. Record limitations."}],
 };
 
@@ -144,7 +144,7 @@ export default function audit(pi) {
     if (checked) return;
     const prompt = ctx.getSystemPrompt().join("\n");
     const peer = slots.includes(role(ctx));
-    const accurate = !/research.assistant|alpha-research|charlie-research|delegate early|document-retriever/i.test(prompt)
+    const accurate = !/research.assistant|foxtrot-research|golf-research|delegate early|document-retriever/i.test(prompt)
       && (!peer || (prompt.includes("one of six equal researchers") && prompt.includes("audit_board")
         && prompt.includes("cannot delegate") && prompt.includes("handoff.md")));
     record(ctx, "prompt", {accurate, level, wire});

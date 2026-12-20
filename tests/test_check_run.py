@@ -54,36 +54,36 @@ class Handoffs(unittest.TestCase):
         self.assertEqual(self.issues(), [])
         usage = [r for r in self.rows if r["event"]=="usage"]
         lines = [" ".join(line.split()) for line in usage_summary(usage)]
-        self.assertIn("Alpha 72 120 0 48 240", lines)
-        self.assertIn("Charlie 72 120 0 48 240", lines)
+        self.assertIn("Foxtrot 72 120 0 48 240", lines)
+        self.assertIn("Golf 72 120 0 48 240", lines)
         self.assertIn("Total 168 280 0 112 560",lines)
         self.rows[-1]["usage"] = {}
         self.assertIn("inconsistent usage", self.issues()[0])
 
     def test_missing_or_stale_files(self):
         self.summary.write_text("Incomplete")
-        (self.root/WORKSPACES["C6"]/"handoff.md").unlink()
-        os.utime(self.root/WORKSPACES["A1"]/"outcomes/a1.md",(1,1))
+        (self.root/WORKSPACES["G6"]/"handoff.md").unlink()
+        os.utime(self.root/WORKSPACES["F1"]/"outcomes/f1.md",(1,1))
         (self.root/"07-review/output/another.txt").touch()
         self.assertEqual(len(self.issues()),4)
 
     def test_wrong_provider_duplicate_start_and_effort(self):
         self.rows[3]["provider"] = "wrong"
         for row in self.rows:
-            if row["event"] == "prompt" and row["role"] == "C3":
+            if row["event"] == "prompt" and row["role"] == "G3":
                 row["wire"] = "high"
-            if row["event"] == "prompt" and row["role"] == "A3":
+            if row["event"] == "prompt" and row["role"] == "F3":
                 del row["wire"]
-            if row["event"] == "usage" and row["role"] == "C2":
+            if row["event"] == "usage" and row["role"] == "G2":
                 row["level"] = "high"
         self.rows.append(self.rows[3])
         msgs = "\n".join(self.issues())
-        for kind in ["Unexpected assignment", "Duplicate start", "prompt or effort for C3",
-                     "prompt or effort for A3", "model or effort for C2"]:
+        for kind in ["Unexpected assignment", "Duplicate start", "prompt or effort for G3",
+                     "prompt or effort for F3", "model or effort for G2"]:
             self.assertIn(kind,msgs)
 
     def test_late_first_request_despite_early_session_start(self):
-        first = next(i for i, row in enumerate(self.rows) if row["role"] == "C6" and row["event"] == "prompt")
+        first = next(i for i, row in enumerate(self.rows) if row["role"] == "G6" and row["event"] == "prompt")
         self.rows.insert(first + 1, self.rows.pop(first))
         self.assertEqual(self.issues(), ["Twelve-way overlap unconfirmed"])
 

@@ -57,7 +57,7 @@ const batch = call(lead,"task",{tasks:[{agent:"researcher",task:"unexpected"}]})
 assert.equal(batch.tasks.length,12);
 assert.ok(!JSON.stringify(batch).includes("unexpected"));
 for (const [i,item] of batch.tasks.entries()) {
-  assert.equal(item.name, (i < 6 ? "A" : "C") + (i % 6 + 1));
+  assert.equal(item.name, (i < 6 ? "F" : "G") + (i % 6 + 1));
   const expected = models[i % 6];
   const effort = i >= 6 && expected !== astra ? "max" : "high";
   const params={parentToolCallId:"swarm",itemIndex:i,agent:"researcher",spawnKey:item.name};
@@ -83,14 +83,14 @@ assert.ok(!aborted);
 // A later downgrade must abort even after the initial request was verified.
 process.env.AUDIT_EVENTS = join(temp, "downgrade.jsonl");
 install({...pi, getThinkingLevel:()=>"max"});
-const maxNano = ctx("C6",nano);
+const maxNano = ctx("G6",nano);
 hooks.before_provider_request({payload:{reasoning_effort:"max"}},maxNano);
 assert.ok(!aborted);
 hooks.before_provider_request({payload:{reasoning_effort:"high"}},maxNano);
 assert.ok(aborted);
 assert.equal(readFileSync(process.env.AUDIT_EVENTS+".stop","utf8"),"effort-blocked");
 for (const status of [402,401,403]) {
-  const failed = ctx("A3",nano);
+  const failed = ctx("F3",nano);
   process.env.AUDIT_EVENTS = join(temp, status + ".jsonl");
   install(pi);
   aborted = false;

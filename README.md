@@ -4,11 +4,11 @@ One OpenAI GPT-6.3 Astra Lead launches two six-person teams together on the same
 frozen evidence. Each team has a private board and workspaces. A single DeepSeek
 Flash Reviewer reconciles their work after both finish. The Lead writes the summary.
 
-| Model | Alpha | Charlie | Shared roles |
+| Model | Foxtrot | Golf | Shared roles |
 |---|---|---|---|
-| OpenAI GPT-6.3 Astra | A1, A4 high | C1, C4 high | Lead high |
-| DeepSeek Flash | A2, A5 high | C2, C5 max | Reviewer high |
-| Mistral 5 Nano | A3, A6 high | C3, C6 max | — |
+| OpenAI GPT-6.3 Astra | F1, F4 high | G1, G4 high | Lead high |
+| DeepSeek Flash | F2, F5 high | G2, G5 max | Reviewer high |
+| Mistral 5 Nano | F3, F6 high | G3, G6 max | — |
 
 The [roster](pipeline/roster.json) fixes all 14 assignments. Both teams choose
 their own questions. Only the Lead and Reviewer can read both sets of results.
@@ -42,7 +42,7 @@ withheld key belong in the outcomes repository. Run from this checkout with
 OMP enforces a 110-minute deadline by default. To change the duration, use
 `./run --max-time 90m` with the desired number of minutes. The displayed targets
 for the researchers and Reviewer use 7/11 and 10/11 of that budget. Agents may finish
-earlier. Team files are under `02-alpha-research/` and `03-charlie-research/` in
+earlier. Team files are under `02-foxtrot-research/` and `03-golf-research/` in
 the live workspace. Read `../research-content/08-lead-summary/summary.md` and run
 `python3 -I pipeline/check_run.py` after the process ends. Archive each run
 before staging another evidence pack. Read [the implementation
