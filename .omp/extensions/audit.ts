@@ -8,6 +8,7 @@ const slots = Object.values(roster.teams).flatMap(team => team.slots);
 
 function role(ctx) {
   if (ctx.agent.kind === "main") return "main";
+  if (ctx.agent.name === "document-retriever") return "document-retriever";
   if (ctx.agent.name === "reviewer" && ctx.agent.id === "Review") return "reviewer";
   if (ctx.agent.name === "researcher" && slots.includes(ctx.agent.id)) return ctx.agent.id;
 }
@@ -18,8 +19,9 @@ function expected(name) {
 
 function allowed(name) {
   if (name === "main") return ["audit_shell", "task"];
+  if (name === "document-retriever") return ["audit_shell", "fetch_official", "playwright_official", "web_search"];
   if (name === "reviewer") return ["audit_shell"];
-  return slots.includes(name) ? ["audit_shell", "audit_board"] : [];
+  return slots.includes(name) ? ["audit_shell", "audit_board", "playwright_official", "web_search"] : [];
 }
 
 function matches(ctx) {
@@ -34,13 +36,21 @@ function record(ctx, event, more = {}) {
   appendFileSync(process.env.AUDIT_EVENTS, JSON.stringify(row) + "\n", {mode: 0o600});
 }
 
-function timing(name) {
-  const start = Number(process.env.AUDIT_CLOCK_START) * 1000;
-  const total = Number(process.env.AUDIT_SECONDS) * 1000;
-  if (!start || !total) return "[" + name + "]\n";
+export function timing(name) {
   const now = Date.now();
   const at = t => new Date(t).toISOString().slice(11, 19);
-  const target = start + total * (slots.includes(name) ? 7/11 : name === "reviewer" ? 10/11 : 1);
+  const start = Number(process.env.AUDIT_CLOCK_START) * 1000;
+  const match = process.env.AUDIT_TIME_LIMIT?.trim().match(/^(\d+(?:\.\d+)?)([smh]?)$/);
+  const totalMs = match
+    ? Number(match[1]) * ({s: 1, m: 60, h: 3600}[match[2]] ?? 1) * 1000
+    : Number(process.env.AUDIT_SECONDS) * 1000;
+  if (!(start > 0) || !(totalMs > 0) || !Number.isFinite(new Date(start + totalMs).getTime())) {
+    return "[" + name + " " + at(now) + " UTC]\n";
+  }
+  const fraction = name === "document-retriever" ? 2/11
+    : slots.includes(name) ? 7/11
+    : name === "reviewer" ? 10/11 : 1;
+  const target = start + totalMs * fraction;
   const left = Math.floor((target - now) / 1000);
   return "[" + name + " " + at(now) + " UTC | handoff " + at(target) + " UTC | " +
     (left <= 0 ? "overdue, save partial work and finish immediately" : left + "s to handoff") + "]\n";
@@ -49,32 +59,37 @@ function timing(name) {
 function invoke(ctx, tool, value, signal) {
   const name = role(ctx);
   if (!matches(ctx) || !allowed(name).includes(tool)) throw new Error("Tool unavailable for this role");
-  const env = {PATH: "/usr/bin:/bin", LANG: "C.UTF-8", AUDIT_CONTENT_DIR: process.env.AUDIT_CONTENT_DIR};
+  const env = {PATH: "/usr/bin:/bin", LANG: "C.UTF-8"};
+  if (process.env.AUDIT_CONTENT_DIR) env.AUDIT_CONTENT_DIR = process.env.AUDIT_CONTENT_DIR;
+  const action = {audit_shell: "shell", fetch_official: "fetch", playwright_official: "playwright"}[tool];
   const args = tool === "audit_board"
     ? ["-I", join(ctx.cwd, "pipeline/board.py"), name, JSON.stringify(value)]
-    : ["-I", join(ctx.cwd, "pipeline/workspace.py"), name, "shell", value];
+    : ["-I", join(ctx.cwd, "pipeline/workspace.py"), name, action, value];
+  const browser = tool === "playwright_official";
+  const limits = browser ? {maxBuffer: Infinity} : {timeout: 125000, maxBuffer: 1024 * 1024};
+  const stamped = tool === "audit_shell" || tool === "audit_board";
   return new Promise(resolve => {
-    execFile("/usr/bin/python3", args, {env, signal, timeout: 125000, maxBuffer: 1024 * 1024,
+    execFile("/usr/bin/python3", args, {env, signal, ...limits,
       killSignal: "SIGKILL", encoding: "utf8"}, (err, stdout, stderr) => {
       record(ctx, "result", {tool, success: !err});
       const text = [stdout, stderr].filter(Boolean).join("\n");
       const prefix = err ? "Failed (" + (err.code ?? err.signal ?? "interrupted") + ")\n" : "";
-      const body = text.length > 16000 ? text.slice(0,14500) + "\n[truncated]\n" + text.slice(-1400) : text;
-      resolve({content: [{type: "text", text: timing(name) + prefix + (body || "(no output)")}],
+      const body = !browser && text.length > 16000 ? text.slice(0, 14500) + "\n[truncated]\n" + text.slice(-1400) : text;
+      resolve({content: [{type: "text", text: (stamped ? timing(name) : "") + prefix + (body || "(no output)")}],
         details: {success: !err}, isError: !!err});
     });
   });
 }
 
-// These are the only two batches. Standardise assignments independently of Lead phrasing.
+// Standardise the single research and review batches independently of Lead phrasing.
 const research = {
-  context: "Your team of six shares one empty board and the same frozen evidence. Follow RULES.md.",
+  context: "Your team of six shares one empty board and the shared brief and official evidence. Follow RULES.md.",
   tasks: slots.map(name => ({name, agent: "researcher",
     task: "Take part as " + name + ". Read the brief and catalogue. Choose your own checks with the board, file evidence and complete your handoff.",
     solutionSpace: "Open choice of questions, methods, evidence, priorities and peer follow-ups within the brief."})),
 };
 const review = {
-  context: "The single research batch has returned. Audit only the frozen inputs and submissions.",
+  context: "The single research batch has returned. Audit only the brief, sources and submissions.",
   tasks: [{name: "Review", agent: "reviewer",
     task: "Reconcile /foxtrot and /hotel. Check both boards and all twelve handoffs against /brief/README.md. Follow the Reviewer instructions including the final receipt check.",
     solutionSpace: "Select important claims and passes to test independently. Record limitations."}],
@@ -95,8 +110,7 @@ export default function audit(pi) {
   const stop = process.env.AUDIT_EVENTS && process.env.AUDIT_EVENTS + ".stop";
   const stopped = () => stop && existsSync(stop);
   const route = new Map();
-  let dispatch = 0;
-  let researchReturned = false;
+  let phase = "intake";
   let checked = false;
   function halt(ctx, reason) {
     record(ctx, reason);
@@ -105,7 +119,7 @@ export default function audit(pi) {
   }
   pi.registerTool({
     name: "audit_shell", label: "Audit workspace", loadMode: "essential",
-    description: "Offline Bash in /work. Read /brief/README.md and /sources/catalogue/index.md. Research submissions are read-only. Write your own files with heredocs. No background jobs.",
+    description: "Offline Bash in /work. Read /RULES.md, /brief and /sources. Write your own files with heredocs. Each call has a fresh /tmp. No background jobs.",
     parameters: z.object({command: z.string()}),
     execute: (_id, args, signal, _update, ctx) => invoke(ctx, "audit_shell", args.command, signal),
   });
@@ -115,6 +129,20 @@ export default function audit(pi) {
     parameters: z.object({op: z.string(), key: z.string().optional(), text: z.string().optional()}),
     execute: (_id, args, signal, _update, ctx) => invoke(ctx, "audit_board", args, signal),
   });
+  pi.registerTool({
+    name: "fetch_official", label: "Retrieve official publication", loadMode: "essential", hidden: true,
+    description: "Retriever only. Save an official publication from a public HTTPS URL to /sources. The receipt records the requested and final URLs, path, time, byte count and SHA-256.",
+    parameters: z.object({url: z.string()}),
+    execute: (_id, args, signal, _update, ctx) => invoke(ctx, "fetch_official", args.url, signal),
+  });
+  pi.registerTool({
+    name: "playwright_official", label: "Inspect official page", loadMode: "essential", hidden: true,
+    description: "Retriever and researchers. Render a public HTTPS page in a fresh Playwright browser. Omit steps for a snapshot. Use exact button or tab names, or a dropdown name and option label. Retriever uses fetch_official to preserve originals.",
+    parameters: z.object({url: z.string(), steps: z.array(z.object({
+      name: z.string(), option: z.string().optional(),
+    })).optional()}),
+    execute: (_id, args, signal, _update, ctx) => invoke(ctx, "playwright_official", JSON.stringify(args), signal),
+  });
   pi.on("session_start", async (_event, ctx) => {
     const names = allowed(role(ctx));
     await pi.setActiveTools(pi.getActiveTools().filter(name => names.includes(name)));
@@ -122,11 +150,16 @@ export default function audit(pi) {
   });
   pi.on("before_agent_start", (event, ctx) => {
     // Drop OMP's generic child instructions about host paths and background tools.
+    const name = role(ctx);
+    const note = name === "document-retriever"
+      ? "Use audit_shell for local files in /work, and fetch_official, playwright_official and web_search for official sources. Complete your files before your final text, which goes to the Lead."
+      : slots.includes(name)
+      ? "Use audit_shell for local files in /work, audit_board for the team board, and playwright_official and web_search for official pages. Complete your files before your final text, which goes to the Lead."
+      : "Only audit_shell accesses files. It starts in /work. Complete your files before your final text, which goes to the Lead.";
     const systemPrompt = event.systemPrompt.map(part => {
       const clean = part.replace(/<workstation>[\s\S]*?<\/workstation>/g, "");
       if (ctx.agent.kind === "main" || !clean.includes("⁂ Coop")) return clean;
-      return clean.split("⁂ Coop")[0] +
-        "Only audit_shell accesses files. It starts in /work. Complete your files before your final text, which goes to the Lead.";
+      return clean.split("⁂ Coop")[0] + note;
     });
     return {systemPrompt};
   });
@@ -144,7 +177,7 @@ export default function audit(pi) {
     if (checked) return;
     const prompt = ctx.getSystemPrompt().join("\n");
     const peer = slots.includes(role(ctx));
-    const accurate = !/research.assistant|foxtrot-research|hotel-research|delegate early|document-retriever/i.test(prompt)
+    const accurate = !/research.assistant|foxtrot-research|hotel-research|delegate early/i.test(prompt)
       && (!peer || (prompt.includes("one of six equal researchers") && prompt.includes("audit_board")
         && prompt.includes("cannot delegate") && prompt.includes("handoff.md")));
     record(ctx, "prompt", {accurate, level, wire});
@@ -171,26 +204,56 @@ export default function audit(pi) {
       record(ctx, "denied", {tool: event.toolName});
       return {block: true, reason: "Tool unavailable. Follow the workflow for your role."};
     }
+    if (event.toolName === "web_search") {
+      if (event.input?.model !== undefined || ![undefined, "auto", "brave"].includes(event.input?.provider)) {
+        record(ctx, "denied", {tool: event.toolName});
+        return {block: true, reason: "Only Brave search is allowed. Omit model and provider."};
+      }
+      record(ctx, "tool", {tool: event.toolName});
+      return {input: {...event.input, provider: "brave"}};
+    }
     record(ctx, "tool", {tool: event.toolName});
     if (event.toolName !== "task") return;
-    const batch = [research, review][dispatch];
-    if (dispatch === 1 && !researchReturned) {
-      return {block: true, reason: "Both groups must return before review."};
-    }
-    if (!batch || !event.input.tasks?.length || event.input.tasks.some(item => item.agent !== batch.tasks[0].agent)) {
+    if (route.size > 0) {
       record(ctx, "blocked");
-      return {block: true, reason: batch ? "Only the next scheduled batch is allowed." : "No more dispatches."};
+      return {block: true, reason: "Wait for the active task batch to finish before starting another."};
     }
-    route.set(event.toolCallId, batch);
-    record(ctx, "batch-start", {batch: batch === research ? "research" : "review"});
-    dispatch++;
-    return {input: batch};
+    const tasks = Array.isArray(event.input?.tasks) ? event.input.tasks : [];
+    if (phase === "intake") {
+      if (tasks.length === 1 && tasks[0]?.agent === "document-retriever" &&
+          typeof tasks[0]?.name === "string" && tasks[0].name.trim()) {
+        route.set(event.toolCallId, {batchName: "retrieval", tasks: [tasks[0]]});
+        record(ctx, "batch-start", {batch: "retrieval"});
+        return undefined;
+      }
+      if (tasks.length && tasks.every(item => item?.agent === "researcher")) {
+        phase = "researching";
+        route.set(event.toolCallId, {batchName: "research", tasks: research.tasks});
+        record(ctx, "batch-start", {batch: "research"});
+        return {input: research};
+      }
+      record(ctx, "blocked");
+      return {block: true, reason: "During intake, dispatch one document-retriever or the research batch."};
+    }
+    if (phase === "researched") {
+      if (tasks.length && tasks.every(item => item?.agent === "reviewer")) {
+        phase = "reviewing";
+        route.set(event.toolCallId, {batchName: "review", tasks: review.tasks});
+        record(ctx, "batch-start", {batch: "review"});
+        return {input: review};
+      }
+      record(ctx, "blocked");
+      return {block: true, reason: "Only the reviewer batch is allowed after research."};
+    }
+    record(ctx, "blocked");
+    return {block: true, reason: "No more dispatches."};
   });
   pi.on("tool_result", (event, ctx) => {
-    const batch = route.get(event.toolCallId);
-    if (event.toolName !== "task" || !batch) return;
-    record(ctx, "batch-end", {batch: batch === research ? "research" : "review", success: !event.isError});
-    if (batch === research) researchReturned = true;
+    const entry = route.get(event.toolCallId);
+    if (event.toolName !== "task" || !entry) return;
+    record(ctx, "batch-end", {batch: entry.batchName, success: !event.isError});
+    if (entry.batchName === "research") phase = "researched";
+    if (entry.batchName === "review") phase = "done";
     route.delete(event.toolCallId);
   });
   pi.on("before_subagent_spawn", (event, ctx) => {
@@ -198,9 +261,9 @@ export default function audit(pi) {
     if (stopped() || role(ctx) !== "main" || !matches(ctx) || !item || item.agent !== event.agent ||
         event.spawnKey !== item.name) {
       record(ctx, "blocked", {child: event.agent});
-      return {block: true, reason: "Only the scheduled researchers and review are available."};
+      return {block: true, reason: "Only the scheduled retriever, researchers and review are available."};
     }
-    const name = item.agent === "reviewer" ? "reviewer" : item.name;
+    const name = item.agent === "researcher" ? item.name : item.agent;
     record(ctx, "delegate", {child: name});
     return {model: expected(name) + ":" + roster.roles[name].effort};
   });

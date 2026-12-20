@@ -6,14 +6,14 @@ import sys
 # Python -I omits the script directory. Import from the trusted pipeline only.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from workspace_layout import (
-    BOARDS, BRIEF, CATALOGUE, DEFAULT_CONTENT, REVIEW, REVIEW_OUTPUT,
+    BOARDS, BRIEF, CATALOGUE, DEFAULT_CONTENT, RETRIEVER, REVIEW, REVIEW_OUTPUT,
     REVIEW_WORK, ROOT, ROSTER, SOURCES, SUMMARY, TEAM_DIRS, TEAM_FOR, TEAMS, WORKSPACES,
 )
 sys.path.pop(0)
 
 CONTENT = Path(os.environ.get("AUDIT_CONTENT_DIR") or DEFAULT_CONTENT)
 CONTENT = CONTENT.parent.resolve() / CONTENT.name
-ROLE_WORK = {"main": SUMMARY, "reviewer": REVIEW_WORK, **WORKSPACES}
+ROLE_WORK = {"main": SUMMARY, RETRIEVER: CATALOGUE, "reviewer": REVIEW_WORK, **WORKSPACES}
 
 
 def directory(relative):
@@ -29,7 +29,7 @@ def prepare():
         raise ValueError("Use a real directory named research-content. Never rename or link it.")
     if any(path.name not in {team["folder"] for team in TEAMS.values()} for path in CONTENT.glob("??-*-research")):
         raise ValueError("Different team folders found. Archive the contents of research-content first.")
-    folders = [BRIEF, SOURCES, CATALOGUE, REVIEW_OUTPUT, *ROLE_WORK.values()]
+    folders = [BRIEF, SOURCES, REVIEW_OUTPUT, *ROLE_WORK.values()]
     for work in WORKSPACES.values():
         folders.extend(f"{work}/{child}" for child in TEAM_DIRS)
     for item in folders:
@@ -58,16 +58,18 @@ def sandbox(role, command):
         "--ro-bind", str(ROOT / ".venv"), "/venv",
         "--ro-bind", str(ROOT / "RULES.md"), "/RULES.md",
         "--ro-bind", directory(SOURCES), "/sources",
-        "--ro-bind", directory(BRIEF), "/brief",
+        "--bind" if role == "main" else "--ro-bind", directory(BRIEF), "/brief",
         "--bind", directory(ROLE_WORK[role]), "/work",
     ]
     if role in TEAM_FOR:
         args += ["--ro-bind", directory(TEAMS[TEAM_FOR[role]]["folder"]), "/team"]
-    else:
+    elif role in ("main", "reviewer"):
         for name, team in TEAMS.items():
             args += ["--ro-bind", directory(team["folder"]), "/" + name]
     args += ["--tmpfs", "/skills"]
     for skill in sorted((ROOT / ".omp/skills").iterdir()):
+        if skill.name == "playwright-cli" and not (role == RETRIEVER or role in TEAM_FOR):
+            continue
         if skill.is_dir() and not skill.is_symlink():
             args += ["--ro-bind", str(skill), "/skills/" + skill.name]
     args += ["--remount-ro", "/skills"]
@@ -97,6 +99,11 @@ def main():
         raise ValueError("Unknown role")
     if action == "shell":
         args = sandbox(role, value)
+    elif role == RETRIEVER and action == "fetch":
+        os.chdir(directory(SOURCES))
+        args = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/audit_fetch.py"), value]
+    elif (role == RETRIEVER or role in TEAM_FOR) and action == "playwright":
+        args = ["/usr/bin/python3", "-I", str(ROOT / "pipeline/audit_playwright.py"), value]
     else:
         raise ValueError("Action unavailable to this role")
     os.execve(args[0], args, {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})

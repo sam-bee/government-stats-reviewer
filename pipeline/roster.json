@@ -1,6 +1,7 @@
 {
   "defaultContent": "research-content",
   "main": {"folder": "08-lead-summary"},
+  "document-retriever": {"folder": "01-raw-official-documents/catalogue"},
   "reviewer": {"folder": "07-review"},
   "teams": {
     "foxtrot": {"folder": "02-foxtrot-research", "slots": ["F1", "F2", "F3", "F4", "F5", "F6"]},
@@ -12,20 +13,21 @@
     "mistral": "mistral/mistral-5-nano"
   },
   "roles": {
-    "main":     {"model": "openai",   "effort": "high"},
-    "F1":       {"model": "openai",   "effort": "high"},
-    "F2":       {"model": "deepseek", "effort": "high"},
-    "F3":       {"model": "mistral",  "effort": "high"},
-    "F4":       {"model": "openai",   "effort": "high"},
-    "F5":       {"model": "deepseek", "effort": "high"},
-    "F6":       {"model": "mistral",  "effort": "high"},
-    "H1":       {"model": "openai",   "effort": "high"},
-    "H2":       {"model": "deepseek", "effort": "high"},
-    "H3":       {"model": "mistral",  "effort": "max"},
-    "H4":       {"model": "openai",   "effort": "high"},
-    "H5":       {"model": "deepseek", "effort": "high"},
-    "H6":       {"model": "mistral",  "effort": "max"},
-    "reviewer": {"model": "deepseek", "effort": "high"}
+    "main":               {"model": "openai",   "effort": "high"},
+    "document-retriever": {"model": "deepseek", "effort": "max"},
+    "F1":                 {"model": "openai",   "effort": "high"},
+    "F2":                 {"model": "deepseek", "effort": "high"},
+    "F3":                 {"model": "mistral",  "effort": "high"},
+    "F4":                 {"model": "openai",   "effort": "high"},
+    "F5":                 {"model": "deepseek", "effort": "high"},
+    "F6":                 {"model": "mistral",  "effort": "high"},
+    "H1":                 {"model": "openai",   "effort": "high"},
+    "H2":                 {"model": "deepseek", "effort": "high"},
+    "H3":                 {"model": "mistral",  "effort": "max"},
+    "H4":                 {"model": "openai",   "effort": "high"},
+    "H5":                 {"model": "deepseek", "effort": "high"},
+    "H6":                 {"model": "mistral",  "effort": "max"},
+    "reviewer":           {"model": "deepseek", "effort": "high"}
   },
   "mistral": {
     "baseUrl": "https://api.mistral.ai/v1",
