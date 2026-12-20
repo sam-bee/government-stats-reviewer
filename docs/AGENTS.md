@@ -12,7 +12,7 @@ with [profiles](../.omp/agents/), [settings](../.omp/config.yml),
 
 - **Lead (`main`):** `openai-codex/gpt-6.3-astra` at `high`.
 - **Document Retriever (`document-retriever`):** `deepseek/deepseek-flash` at `max`.
-- **Foxtrot (`F1`–`F6`):** two researchers per provider (`openai`, `deepseek`, `mistral`), all at `high`.
+- **Foxtrot (`F1`–`F6`):** two researchers per provider (`openai`, `deepseek`, `mistral`), with `F2`/`F5` (`deepseek/deepseek-flash`) at `max` and the rest at `high`.
 - **Hotel (`H1`–`H6`):** two researchers per provider, with `H3`/`H6` (`mistral/mistral-5-nano`) at `max` and the rest at `high`.
 - **Reviewer (`reviewer`):** `deepseek/deepseek-flash` at `high`.
 

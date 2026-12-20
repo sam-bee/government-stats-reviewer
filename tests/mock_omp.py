@@ -172,8 +172,8 @@ def run(tmp, server):
         (0, "test-d", "max", ["audit_shell", "fetch_official", "playwright_official", "web_search"]),
         (1, "test-d", "max", ["audit_shell", "fetch_official", "playwright_official", "web_search"]),
     ], server.retriever_efforts
-    levels = {f"{t}{i}": "max" if t=="h" and i in (3,6) else "high"
-              for t in "fh" for i in range(1,7)}
+    levels = {f"{t}{i}": "max" if (t == "f" and i in (2, 5)) or (t == "h" and i in (3, 6)) else "high"
+              for t in "fh" for i in range(1, 7)}
     assert sorted(server.efforts) == [(slot, step, level) for slot, level in levels.items()
                                       for step in range(4)], server.efforts
     assert sorted(server.nano) == [(slot, step, "/v1/chat/completions", levels[slot], True, True)

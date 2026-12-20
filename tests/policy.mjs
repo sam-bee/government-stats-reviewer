@@ -143,7 +143,7 @@ assert.ok(call(lead,"task",{tasks:[{agent:"reviewer"}]},"early").block);
 for (const [i,item] of batch.tasks.entries()) {
   assert.equal(item.name, (i < 6 ? "F" : "H") + (i % 6 + 1));
   const expected = models[i % 6];
-  const effort = i >= 6 && expected === nano ? "max" : "high";
+  const effort = (i < 6 && expected === deepseek) || (i >= 6 && expected === nano) ? "max" : "high";
   const params={parentToolCallId:"swarm",itemIndex:i,agent:"researcher",spawnKey:item.name};
   assert.deepEqual(hooks.before_subagent_spawn(params,lead),{model:expected+":"+effort});
   const child = ctx(item.name, expected);

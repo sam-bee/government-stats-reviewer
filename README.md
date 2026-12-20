@@ -10,7 +10,7 @@ final summary.
 | Model | Foxtrot | Hotel | Shared roles |
 |---|---|---|---|
 | OpenAI GPT-6.3 Astra | F1, F4 high | H1, H4 high | Lead high |
-| DeepSeek Flash | F2, F5 high | H2, H5 high | Document Retriever max, Reviewer high |
+| DeepSeek Flash | F2, F5 max | H2, H5 high | Document Retriever max, Reviewer high |
 | Mistral 5 Nano | F3, F6 high | H3, H6 max | — |
 
 The [roster](pipeline/roster.json) fixes all 15 assignments. Both teams choose their own
