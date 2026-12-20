@@ -9,12 +9,13 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from board import replay
-from workspace_layout import (BOARDS, BRIEF, CATALOGUE, DEFAULT_CONTENT, REVIEW_OUTPUT, REVIEW_WORK,
+from workspace_layout import (BOARDS, BRIEF, CATALOGUE, DEFAULT_CONTENT, RETRIEVER, REVIEW_OUTPUT, REVIEW_WORK,
                               ROOT, SLOTS, SOURCES, SUMMARY, TEAMS, WORKSPACES, effort, model)
 sys.path.pop(0)
 
 TOKEN_FIELDS = ("input", "cacheRead", "cacheWrite", "output", "totalTokens")
-ROLES = ["main", *SLOTS, "reviewer"]
+REQUIRED_ROLES = ["main", *SLOTS, "reviewer"]
+ROLES = ["main", RETRIEVER, *SLOTS, "reviewer"]
 
 
 def artefacts():
@@ -52,6 +53,17 @@ def usage_summary(rows):
         yield f"Responses excluded for incomplete usage data: {missing}"
 
 
+def expected_tools(role):
+    tools = {"audit_shell"}
+    if role == "main":
+        tools.add("task")
+    elif role == RETRIEVER:
+        tools |= {"fetch_official", "playwright_official", "web_search"}
+    elif role in SLOTS:
+        tools |= {"audit_board", "playwright_official", "web_search"}
+    return tools
+
+
 def check(content, trace, *, usage_rows=None):
     rows = [json.loads(line) for line in trace.read_text().splitlines()]
     lead = next((row for row in rows if row["event"] == "start" and row["role"] == "main"), None)
@@ -59,6 +71,7 @@ def check(content, trace, *, usage_rows=None):
         yield "No Lead session in event log"
         return
     starts, prompts, last, responses = {}, {}, {}, Counter()
+    retrievers = []
     for n, row in enumerate(rows):
         event, role = row["event"], row["role"]
         if event == "usage" and usage_rows is not None:
@@ -69,29 +82,42 @@ def check(content, trace, *, usage_rows=None):
         if row.get("provider", "") + "/" + row.get("model", "") != model(role):
             yield f"Unexpected assignment for {role}, event {n+1}"
         if event == "start":
-            if role in starts:
-                yield f"Duplicate start for {role}"
-            starts[role] = n
-            tools = {"audit_shell"}
-            if role == "main":
-                tools.add("task")
-            elif role in SLOTS:
-                tools.add("audit_board")
-            if set(row["tools"]) != tools:
+            if role == RETRIEVER:
+                retrievers.append({"id": row.get("id"), "start": n, "prompt": None, "responses": 0, "last": None})
+            else:
+                if role in starts:
+                    yield f"Duplicate start for {role}"
+                starts[role] = n
+            if set(row["tools"]) != expected_tools(role):
                 yield f"Unexpected tools for {role}"
             if role != "main" and row.get("parent") != lead["id"]:
                 yield f"Unexpected parent for {role}"
         elif event == "prompt":
-            if role not in starts or role in prompts:
-                yield f"Unexpected prompt order for {role}"
-            prompts[role] = n
+            if role == RETRIEVER:
+                session = next((s for s in reversed(retrievers) if s["id"] == row.get("id")), None)
+                if not session or session["prompt"] is not None:
+                    yield f"Unexpected prompt order for {role}"
+                else:
+                    session["prompt"] = n
+            else:
+                if role not in starts or role in prompts:
+                    yield f"Unexpected prompt order for {role}"
+                prompts[role] = n
             if not row["accurate"] or row["level"] != effort(role) or row.get("wire") != effort(role):
                 yield f"Inspect prompt or effort for {role}"
         elif event == "usage":
-            if role not in prompts:
-                yield f"Missing prompt before response from {role}"
-            responses[role] += 1
-            last[role] = n
+            if role == RETRIEVER:
+                session = next((s for s in reversed(retrievers) if s["id"] == row.get("id")), None)
+                if not session or session["prompt"] is None:
+                    yield f"Missing prompt before response from {role}"
+                else:
+                    session["responses"] += 1
+                    session["last"] = n
+            else:
+                if role not in prompts:
+                    yield f"Missing prompt before response from {role}"
+                responses[role] += 1
+                last[role] = n
             u = row["usage"]
             if not complete(u) or not u["totalTokens"] or sum(u[k] for k in TOKEN_FIELDS[:-1]) != u["totalTokens"]:
                 yield f"Incomplete or inconsistent usage for {role}, event {n+1}"
@@ -102,11 +128,21 @@ def check(content, trace, *, usage_rows=None):
                 yield f"Inspect {row['stopReason']} for {role}, event {n+1}"
         elif event in ("blocked", "denied", "provider-blocked", "quota-exhausted", "setup-blocked", "effort-blocked"):
             yield f"Inspect {event} for {role}"
-    for role in ROLES:
+    for role in REQUIRED_ROLES:
         if role not in starts or role not in prompts or not responses[role]:
             yield f"Missing start, prompt or usage for {role}"
         elif rows[last[role]].get("stopReason") != "stop":
             yield f"Check final stop for {role}"
+    for session in retrievers:
+        if session["prompt"] is None or not session["responses"]:
+            yield f"Missing start, prompt or usage for {RETRIEVER}"
+        elif rows[session["last"]].get("stopReason") != "stop":
+            yield f"Check final stop for {RETRIEVER}"
+    if retrievers and all(slot in starts for slot in SLOTS):
+        first_research = min(starts[s] for s in SLOTS)
+        last_retrieval = max(s["last"] if s["last"] is not None else s["start"] for s in retrievers)
+        if last_retrieval >= first_research:
+            yield "Retrieval did not finish before research"
     if all(slot in last for slot in SLOTS):
         if any(slot not in prompts for slot in SLOTS) or max(prompts[s] for s in SLOTS) >= min(last[s] for s in SLOTS):
             yield "Twelve-way overlap unconfirmed"

@@ -1,5 +1,5 @@
 #!/bin/bash
-# One cold investigation. The operator has already staged only the common inputs.
+# Start an interactive or scripted session in this checkout. CLI flags belong to the operator.
 set -euo pipefail
 umask 077
 cd -- "$(dirname -- "$0")"
@@ -7,12 +7,6 @@ if [[ -n ${AUDIT_CONTENT_DIR:-} ]]; then
   echo 'Unset AUDIT_CONTENT_DIR. Live runs always use ../research-content/.' >&2
   exit 1
 fi
-if (( $# )) && [[ $# != 2 || "$1" != --max-time || ! "${2:-}" =~ ^[1-9][0-9]*m$ ]]; then
-  echo 'Usage: ./run [--max-time 110m]' >&2
-  exit 1
-fi
-duration="${2:-110m}"
-export AUDIT_SECONDS=$(( ${duration%m} * 60 ))
 test -x .venv/bin/python || { echo 'Prepare .venv first (see README).' >&2; exit 1; }
 mkdir -p .runtime
 exec 9>.runtime/launch.lock
@@ -27,7 +21,7 @@ if [[ -z ${MISTRAL_API_KEY:-} ]]; then
   fi
   export MISTRAL_API_KEY
 fi
-# Verify the exact model and effort combinations before creating either team's files.
+# Verify the exact model and effort combinations before preparing the workspace.
 if ! omp models --no-extensions --extension "$PWD/.omp/extensions/audit.ts" --json |
     jq -e --slurpfile roster pipeline/roster.json '
       $roster[0] as $r | .models as $catalogue |
@@ -41,9 +35,20 @@ AUDIT_CONTENT_DIR="$(python3 -I pipeline/workspace.py prepare)"
 export AUDIT_CONTENT_DIR
 python3 -I pipeline/workspace.py main shell 'test -r /RULES.md && python -c "import pandas, openpyxl, xlrd, pypdf, bs4"'
 export AUDIT_EVENTS="$PWD/.runtime/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
+# Mirror an explicit OMP deadline for progress hints. Never supply a default time limit.
 export AUDIT_CLOCK_START="$(date -u +%s)"
+export AUDIT_TIME_LIMIT=""
+previous=""
+for arg in "$@"; do
+  if [[ "$previous" == --max-time ]]; then
+    AUDIT_TIME_LIMIT="$arg"
+  elif [[ "$arg" == --max-time=* ]]; then
+    AUDIT_TIME_LIMIT="${arg#--max-time=}"
+  elif [[ "$arg" == -- ]]; then
+    break
+  fi
+  previous="$arg"
+done
 echo "Trace ${AUDIT_EVENTS##*/}" >&2
 exec omp --trusted-extension "$PWD/.omp/extensions/audit.ts" --tools audit_shell,task \
-  --no-lsp --no-title --no-judge --no-spotlight --model "$lead:high" --thinking high \
-  --print --max-time "$duration" \
-  'Carry out the complete audit from /brief/README.md now. Follow the Lead workflow in AGENTS.md, using the frozen inputs and two isolated six-person teams in one concurrent batch. Do the review and summary before finishing.'
+  --no-lsp --no-title --no-judge --no-spotlight --model "$lead:high" --thinking high "$@"
