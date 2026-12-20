@@ -159,15 +159,28 @@ node tests/policy.mjs
 python3 -I tests/mock_omp.py
 ```
 
-## Archiving and version control
+## Archiving
 
 Keep the single live directory named `../research-content/`; never rename or suffix it. Before
 starting a new investigation, archive completed and incomplete work into
-`../research-outcomes/`, preserving briefs, catalogues, receipts, tools, evidence, reviews,
-Lead corrections, negative/incomplete work and redacted logs, and back up private originals,
-sessions and traces. Do not rehash during archiving. Use the checker from the harness revision
-recorded for each run with the matching `--events` and `--content`. Confirm the archive and
-push succeeded before clearing the live contents.
+`../research-outcomes/YYYY-MM-DD/HHMMSSZ-topic/research-content/` using UTC, preserving briefs,
+catalogues, receipts, tools, evidence, reviews, Lead corrections, negative/incomplete work and
+redacted logs, and back up private originals, sessions and traces. File later comparisons and
+replay code under their assessment date. Do not rehash during archiving. Use the checker from
+the harness revision recorded for each run with the matching `--events` and `--content`. Confirm
+the backup is complete and the archive push succeeded before clearing the live contents. Follow
+the workspace archiving instructions when available.
 
-Work on `master` with linear history (`git pull --rebase`, fast-forward merges only, no merge
-commits). Push completed work to `origin` only.
+## Version control
+
+Work on `master` by default. Use a feature branch when requested or for work that needs
+isolation. Use `git pull --rebase` and keep history linear. Rebase feature branches onto
+the latest `master` and integrate with `git merge --ff-only`. Never create merge commits.
+If a rebased published feature branch needs a force push, use `--force-with-lease`.
+Never force push unconditionally.
+
+Commit completed work in small, focused changes that can be verified independently.
+For small changes, state the reason first and use an imperative, for example
+`To catch missing reports, test incomplete runs`. For larger changes, use a descriptive
+subject and concise bullets where helpful. Push changes requested by the user by default,
+unless told otherwise. Push every commit to both `origin` (GitLab) and `github`.
