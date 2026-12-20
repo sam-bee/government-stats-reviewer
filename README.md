@@ -14,8 +14,7 @@ final summary.
 | Mistral 5 Nano | F3, F6 high | H3, H6 max | — |
 
 The [roster](pipeline/roster.json) fixes all 15 assignments. Both teams choose their own
-questions and coordinate on private boards. Only the Lead and Reviewer can read both sets of
-results.
+questions independently; only the Lead and Reviewer can read both sets of results.
 
 ## Run on Linux
 
@@ -30,12 +29,11 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r pipeline/requirements.txt
 ```
 
-Sign in to OpenAI Codex in OMP. Set `DEEPSEEK_API_KEY` and `MISTRAL_API_KEY` in
-the environment or the ignored `.env` in this checkout. The launcher can also
-use a Mistral credential saved in OMP. Optionally set `BRAVE_API_KEY` to enable Brave web
-search for the Document Retriever and researchers. See [`.env.example`](.env.example).
-Use a [Mistral Studio API key](https://docs.mistral.ai/admin/identity-access/api-keys)
-with API credit. The harness registers Mistral 5 Nano without changing your OMP profile.
+Sign in to OpenAI Codex in OMP. Set `DEEPSEEK_API_KEY` and a [Mistral Studio API key](https://docs.mistral.ai/admin/identity-access/api-keys)
+(`MISTRAL_API_KEY`, with API credit) in the environment or the ignored `.env` in this checkout
+(the launcher can also reuse a Mistral credential saved in OMP and registers Mistral 5 Nano
+without changing your OMP profile). Optionally set `BRAVE_API_KEY` for Brave web search. See
+[`.env.example`](.env.example).
 
 Run from this checkout with `AUDIT_CONTENT_DIR` unset. The live workspace is always the fixed
 sibling `../research-content/` directory. No pre-staged evidence pack is required—the Lead

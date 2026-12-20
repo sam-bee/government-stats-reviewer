@@ -185,12 +185,7 @@ export default function audit(pi) {
   });
   pi.on("before_agent_start", (event, ctx) => {
     // Drop OMP's generic child instructions about host paths and background tools.
-    const name = role(ctx);
-    const note = name === "document-retriever"
-      ? "Use audit_shell for local files in /work, and fetch_official, playwright_official and web_search for official sources. Complete your files before your final text, which goes to the Lead."
-      : slots.includes(name)
-      ? "Use audit_shell for local files in /work, audit_board for the team board, and playwright_official and web_search for official pages. Complete your files before your final text, which goes to the Lead."
-      : "Only audit_shell accesses files. It starts in /work. Complete your files before your final text, which goes to the Lead.";
+    const note = "Use your role's tools in /work and save your files before your final reply to the Lead.";
     const systemPrompt = event.systemPrompt.map(part => {
       const clean = part.replace(/<workstation>[\s\S]*?<\/workstation>/g, "");
       if (ctx.agent.kind === "main" || !clean.includes("⁂ Coop")) return clean;

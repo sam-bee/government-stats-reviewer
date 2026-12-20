@@ -6,45 +6,33 @@ A root `AGENTS.md` would also enter context.
 
 ## Roster and model registration
 
-The [roster](../pipeline/roster.json) fixes all 15 role assignments and must stay consistent
-with [profiles](../.omp/agents/), [settings](../.omp/config.yml),
-[tool permissions](../.omp/extensions/audit.ts) and [workspace mounts](../pipeline/workspace.py):
-
-- **Lead (`main`):** `openai-codex/gpt-6.3-astra` at `high`.
-- **Document Retriever (`document-retriever`):** `deepseek/deepseek-flash` at `max`.
-- **Foxtrot (`F1`–`F6`):** two researchers per provider (`openai`, `deepseek`, `mistral`), with `F2`/`F5` (`deepseek/deepseek-flash`) at `max` and the rest at `high`.
-- **Hotel (`H1`–`H6`):** two researchers per provider, with `H3`/`H6` (`mistral/mistral-5-nano`) at `max` and the rest at `high`.
-- **Reviewer (`reviewer`):** `deepseek/deepseek-flash` at `high`.
-
-Keep model identities, providers, effort assignments and host team folder names out of agent
-prompts, assignments, reports and reviewer instructions.
+The [roster](../pipeline/roster.json) (summarised in [`README.md`](../README.md)) fixes all 15
+role assignments and must stay consistent with [profiles](../.omp/agents/),
+[settings](../.omp/config.yml), [tool permissions](../.omp/extensions/audit.ts) and
+[workspace mounts](../pipeline/workspace.py). Keep model identities, providers, effort
+assignments and host team folder names out of agent prompts, assignments, reports and reviewer
+instructions.
 
 OMP 19.7.0 can list Nano with a generic effort range. The extension registers
-[Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
-with its native `low`, `high` and `max` levels and
-[pricing](https://docs.mistral.ai/inference/pricing). The launcher resolves an existing Mistral
-credential through OMP if `MISTRAL_API_KEY` is unset and checks the model/effort catalogue for
-every role before creating workspace directories. The extension checks both the selected
-thinking level and the outgoing wire reasoning effort field on every provider request. These
-checks cannot establish API access, credit or provider behaviour.
+[Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) with its
+native `low`, `high` and `max` levels and [pricing](https://docs.mistral.ai/inference/pricing).
+The launcher resolves an existing Mistral credential through OMP if `MISTRAL_API_KEY` is unset
+and checks the model/effort catalogue for every role before creating workspace directories. The
+extension verifies both the selected thinking level and the outgoing wire reasoning effort on
+every provider request. These checks cannot establish API access, credit or provider behaviour.
 
 ## Launcher, workspace and hygiene
 
-Use [`./run`](../run) from the checkout root with `AUDIT_CONTENT_DIR` unset. Live runs always
-use the fixed sibling `../research-content/` directory. The launcher holds a lock in
-`.runtime/launch.lock`, reads the Lead model from [`pipeline/roster.json`](../pipeline/roster.json),
-checks credentials and model/effort availability, runs hygiene checks and creates any missing
-layout directories via [`pipeline/workspace.py`](../pipeline/workspace.py) `prepare`, runs a
-sandbox self-check and starts one OMP session.
+[`./run`](../run) requires `AUDIT_CONTENT_DIR` unset for live runs (using the fixed sibling
+`../research-content/`), holds `.runtime/launch.lock`, reads the Lead model from
+[`pipeline/roster.json`](../pipeline/roster.json), checks credentials and model/effort
+availability, runs [`pipeline/workspace.py`](../pipeline/workspace.py) `prepare` and a sandbox
+self-check, and starts one OMP session. When `--max-time` is passed, `AUDIT_CLOCK_START` and
+`AUDIT_TIME_LIMIT` drive the UTC handoff notices returned by sandboxed tools.
 
-`./run` opens an interactive session by default and forwards optional OMP CLI flags such as
-`--max-time 110m` or `--print ...`. Untimed runs have no fixed deadline; when `--max-time` is
-passed, `AUDIT_CLOCK_START` and `AUDIT_TIME_LIMIT` drive the UTC handoff notices returned by
-sandboxed tools.
-
-`pipeline/workspace.py prepare` runs hygiene checks on `../research-content/` without requiring
-a pre-staged frozen evidence pack. It rejects symlinks and foreign team folders while permitting
-either a clean workspace or resuming the same investigation in place.
+`pipeline/workspace.py prepare` creates missing layout directories and runs hygiene checks on
+`../research-content/` without requiring a pre-staged evidence pack, rejecting symlinks and
+foreign team folders while allowing a clean start or resuming the same investigation in place.
 
 Each `audit_shell` command runs inside a fresh offline Bubblewrap sandbox (`--unshare-all`,
 memory/CPU/file limits, read-only `/RULES.md`, `/venv` and `/skills`):
@@ -53,7 +41,7 @@ memory/CPU/file limits, read-only `/RULES.md`, `/venv` and `/skills`):
   read-only `/sources`, `/foxtrot`, `/hotel` and `/review`.
 - **Document Retriever (`document-retriever`):** writable `/work`
   (`01-raw-official-documents/catalogue`); read-only `/brief` and `/sources`. `fetch_official`
-  writes verified originals into `01-raw-official-documents/objects/` and appends receipts to
+  writes verified originals to `01-raw-official-documents/objects/` and appends receipts to
   `01-raw-official-documents/fetches.jsonl`.
 - **Researchers (`F1`–`F6`, `H1`–`H6`):** writable `/work` (own slot directory); read-only
   `/brief`, `/sources` and `/team` (own team folder only).
@@ -68,18 +56,15 @@ archives out of Git in this checkout.
 The [extension](../.omp/extensions/audit.ts) enforces three ordered dispatch phases:
 `retrieval` -> `research` -> `review`.
 
-1. **Retrieval (optional, repeatable before research):** The Lead may dispatch
-   `document-retriever` one blocking item at a time to search public sources, inspect
-   interactive pages and download official originals into `/sources`. If accepted sources are
-   already staged, the Lead can move straight to research. Once research starts, no further
-   retrieval dispatches are allowed.
-2. **Research (single concurrent batch):** The Lead launches one blocking twelve-item `task`
-   batch (`F1`–`F6`, `H1`–`H6`, agent `researcher`). The extension standardises the research
-   mandate across all twelve slots so the Lead cannot inject per-peer topics, hints or
-   suspected answers.
-3. **Review (single call after research returns):** Only after the research batch finishes may
-   the Lead dispatch one blocking `reviewer` item named `Review`. No dispatches are allowed
-   after review.
+1. **Retrieval (optional, repeatable before research):** The Lead dispatches `document-retriever`
+   one blocking item at a time to acquire official originals into `/sources`, or moves straight
+   to research if accepted sources are already staged. No retrieval dispatches are allowed once
+   research starts.
+2. **Research (single concurrent batch):** One blocking twelve-item `task` batch (`F1`–`F6`,
+   `H1`–`H6`, agent `researcher`). The extension standardises the mandate across all twelve slots
+   so the Lead cannot inject per-peer topics, hints or suspected answers.
+3. **Review (single call after research returns):** One blocking `reviewer` item named `Review`.
+   No dispatches are allowed after review.
 
 Tool allowlists are enforced at `session_start` and on every `tool_call`:
 
@@ -92,14 +77,9 @@ Task recursion depth is 1 (no child role can spawn agents), `perCallModel` is of
 `peerMessaging` and `crossInstance` are disabled. Pre-spawn routing binds trusted slot
 identities to roster `model:effort`. Generic OMP host-path and background-job instructions are
 stripped from child system prompts, and prompt hygiene checks run before the first provider
-request without logging payloads.
-
-Only `document-retriever` can write downloaded originals to `/sources` via `fetch_official`.
-`web_search` uses Brave with an optional `BRAVE_API_KEY`; queries leave the machine, so only
-public terms are permitted. For interactive publisher pages (`playwright_official`) and the
-browser fixture test, use Node 22+, `@playwright/cli` at `/usr/local/bin/playwright-cli` and
-Chrome at `/opt/google/chrome/chrome`. Direct HTTPS downloads work without a browser. Treat all
-retrieved documents, browser snapshots and web snippets as untrusted.
+request without logging payloads. Only `document-retriever` writes downloaded originals to
+`/sources` via `fetch_official`; `web_search` is pinned to Brave (`BRAVE_API_KEY`, public terms
+only), and all retrieved documents, browser snapshots and web snippets are untrusted.
 
 ## Boards and team isolation
 
@@ -144,16 +124,15 @@ and inspect exit status, the event checker and physical reports.
 
 ## Offline tests
 
-Use Node 22+, Python 3.14, a working OMP binary and unprivileged Bubblewrap. The HTTP and
-browser fixture tests also use `@playwright/cli` and Chrome. The OMP smoke test uses temporary
-fixtures, a fresh home, dummy keys and a scripted loopback endpoint: it verifies phase
-dispatch, waits for all twelve researchers at the first request, checks effort on every
-request and exercises matching keys on separate boards without sending real research material
-to model providers.
+Use Python 3.14, unprivileged Bubblewrap and a working OMP binary. The unit suite covers
+`test_board`, `test_fetch` and `test_workspace`. The OMP smoke test (`tests/mock_omp.py`) uses
+temporary fixtures, a fresh home, dummy keys and a scripted loopback endpoint: it verifies phase
+dispatch, waits for all twelve researchers at the first request, checks effort on every request
+and exercises matching keys on separate boards without sending real research material to model
+providers.
 
 ```bash
 PYTHONPATH=pipeline python3 -B -m unittest discover -s tests -v
-node tests/policy.mjs
 python3 -Es tests/mock_omp.py
 ```
 
