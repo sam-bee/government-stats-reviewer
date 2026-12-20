@@ -7,7 +7,7 @@ import unittest
 from workspace import ROOT, SOURCES, BRIEF
 
 TEAMS = {f"{t}{i}": f"{folder}/{t}{i}"
-         for t, folder in [("F", "02-foxtrot-research"), ("G", "03-golf-research")]
+         for t, folder in [("F", "02-foxtrot-research"), ("H", "03-hotel-research")]
          for i in range(1, 7)}
 ROLE_WORK = {"main": "08-lead-summary", "reviewer": "07-review/work", **TEAMS}
 
@@ -104,14 +104,14 @@ test ! -e /skills/playwright-cli
                 commands = ["test ! -w /brief/README.md"]
                 if role in TEAMS:
                     commands.extend(["test ! -e /review", "test ! -e /output", "test ! -e /foxtrot",
-                                     "test ! -e /golf", "test -r /team/board.jsonl", "test ! -w /team/board.jsonl"])
+                                     "test ! -e /hotel", "test -r /team/board.jsonl", "test ! -w /team/board.jsonl"])
                 else:
                     commands.append("test ! -e /team")
                 for name, folder in TEAMS.items():
                     if role in TEAMS and name[0] != role[0]:
                         commands.append(f"test ! -e /team/{name}")
                         continue
-                    mount = "team" if role in TEAMS else ("foxtrot" if name[0] == "F" else "golf")
+                    mount = "team" if role in TEAMS else ("foxtrot" if name[0] == "F" else "hotel")
                     commands.extend([f'test "$(cat /{mount}/{name}/secret)" = {folder}',
                                      f"test ! -w /{mount}/{name}/secret", f"test ! -w /{mount}/board.jsonl"])
                 self.ok(role, "\n".join(commands))

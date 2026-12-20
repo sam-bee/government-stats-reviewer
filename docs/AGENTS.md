@@ -3,8 +3,8 @@
 Keep operator instructions here. Only the Lead loads [.omp/AGENTS.md](../.omp/AGENTS.md).
 [Shared rules](../RULES.md) and the [research profile](../.omp/agents/researcher.md)
 describe the board. The [roster](../pipeline/roster.json) fixes the assignments.
-Each team has two researchers per provider. Foxtrot uses high throughout. In Golf,
-only the four DeepSeek and Mistral researchers use max. The shared OpenAI Lead and
+Each team has two researchers per provider. Foxtrot uses high throughout. In Hotel,
+only the two Mistral researchers use max. The shared OpenAI Lead and
 DeepSeek Reviewer use high. Keep the effort assignments out of agent prompts.
 
 OMP 19.7.0 can list Nano with a generic effort range. The extension registers
@@ -45,7 +45,7 @@ board tool can append events to /team/board.jsonl. It derives the actor from OMP
 locks the register, replays transitions, validates the new operation, appends and syncs.
 The slot determines the team for both board operations and shell mounts. Identical
 keys are valid across teams. The Lead and Reviewer read both trees as /foxtrot and
-/golf. Use the team prefix to resolve each researcher's /team references.
+/hotel. Use the team prefix to resolve each researcher's /team references.
 Only the Reviewer writes the combined review. Never run submitted scripts.
 
 ## Accounting and stopping

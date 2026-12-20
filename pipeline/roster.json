@@ -4,7 +4,7 @@
   "reviewer": {"folder": "07-review"},
   "teams": {
     "foxtrot": {"folder": "02-foxtrot-research", "slots": ["F1", "F2", "F3", "F4", "F5", "F6"]},
-    "golf": {"folder": "03-golf-research", "slots": ["G1", "G2", "G3", "G4", "G5", "G6"]}
+    "hotel": {"folder": "03-hotel-research", "slots": ["H1", "H2", "H3", "H4", "H5", "H6"]}
   },
   "models": {
     "openai": "openai-codex/gpt-6.3-astra",
@@ -19,12 +19,12 @@
     "F4":       {"model": "openai",   "effort": "high"},
     "F5":       {"model": "deepseek", "effort": "high"},
     "F6":       {"model": "mistral",  "effort": "high"},
-    "G1":       {"model": "openai",   "effort": "high"},
-    "G2":       {"model": "deepseek", "effort": "max"},
-    "G3":       {"model": "mistral",  "effort": "max"},
-    "G4":       {"model": "openai",   "effort": "high"},
-    "G5":       {"model": "deepseek", "effort": "max"},
-    "G6":       {"model": "mistral",  "effort": "max"},
+    "H1":       {"model": "openai",   "effort": "high"},
+    "H2":       {"model": "deepseek", "effort": "high"},
+    "H3":       {"model": "mistral",  "effort": "max"},
+    "H4":       {"model": "openai",   "effort": "high"},
+    "H5":       {"model": "deepseek", "effort": "high"},
+    "H6":       {"model": "mistral",  "effort": "max"},
     "reviewer": {"model": "deepseek", "effort": "high"}
   },
   "mistral": {

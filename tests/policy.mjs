@@ -57,9 +57,9 @@ const batch = call(lead,"task",{tasks:[{agent:"researcher",task:"unexpected"}]})
 assert.equal(batch.tasks.length,12);
 assert.ok(!JSON.stringify(batch).includes("unexpected"));
 for (const [i,item] of batch.tasks.entries()) {
-  assert.equal(item.name, (i < 6 ? "F" : "G") + (i % 6 + 1));
+  assert.equal(item.name, (i < 6 ? "F" : "H") + (i % 6 + 1));
   const expected = models[i % 6];
-  const effort = i >= 6 && expected !== astra ? "max" : "high";
+  const effort = i >= 6 && expected === nano ? "max" : "high";
   const params={parentToolCallId:"swarm",itemIndex:i,agent:"researcher",spawnKey:item.name};
   assert.deepEqual(hooks.before_subagent_spawn(params,lead),{model:expected+":"+effort});
   const child = ctx(item.name, expected);
@@ -83,7 +83,7 @@ assert.ok(!aborted);
 // A later downgrade must abort even after the initial request was verified.
 process.env.AUDIT_EVENTS = join(temp, "downgrade.jsonl");
 install({...pi, getThinkingLevel:()=>"max"});
-const maxNano = ctx("G6",nano);
+const maxNano = ctx("H6",nano);
 hooks.before_provider_request({payload:{reasoning_effort:"max"}},maxNano);
 assert.ok(!aborted);
 hooks.before_provider_request({payload:{reasoning_effort:"high"}},maxNano);

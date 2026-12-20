@@ -53,14 +53,14 @@ class Board(unittest.TestCase):
             self.assertEqual(replay(f, "foxtrot")["revision"]["owner"], other)
 
     def test_independent_boards_and_replay(self):
-        other = self.root / "03-golf-research/board.jsonl"
+        other = self.root / "03-hotel-research/board.jsonl"
         other.parent.mkdir()
         other.touch()
         self.issue("F1", "claim", text="Private Foxtrot topic")
-        self.assertIn("Empty board", self.issue("G2", "list", key=""))
-        transact(self.root, "G1", dict(op="claim", key="revision", text="Other topic", team="foxtrot", actor="F1"))
+        self.assertIn("Empty board", self.issue("H2", "list", key=""))
+        transact(self.root, "H1", dict(op="claim", key="revision", text="Other topic", team="foxtrot", actor="F1"))
         self.assertNotIn("Other topic", self.issue("F1", "list"))
-        self.assertNotIn("Foxtrot", self.issue("G2", "list"))
+        self.assertNotIn("Foxtrot", self.issue("H2", "list"))
         with self.assertRaises(ValueError), other.open() as stream:
             replay(stream, "foxtrot")
         with self.assertRaises(ValueError):
@@ -70,7 +70,7 @@ class Board(unittest.TestCase):
         report.write_text("Results")
         self.issue("F1", "done")
         with self.assertRaises(ValueError):
-            self.issue("G1", "done")
+            self.issue("H1", "done")
 
     def test_reject_untrusted_content(self):
         for args in [("main", "claim"), ("F1", "delete"), ("F1", "claim", "../thing"),

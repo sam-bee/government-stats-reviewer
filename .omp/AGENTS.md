@@ -6,12 +6,12 @@ UTC dispatches, returns, gaps and corrections. Start /work/summary.md with **Inc
 until the review and all twelve handoffs exist. Do the following in order.
 
 1. Read /brief/README.md and /sources/catalogue/index.md. Check /foxtrot/board.jsonl
-   and /golf/board.jsonl start empty. Save the provisional summary and log.
+   and /hotel/board.jsonl start empty. Save the provisional summary and log.
    Launch one blocking task batch of twelve items named F1, F2, F3, F4, F5, F6,
-   G1, G2, G3, G4, G5, G6 with agent researcher. Use the same open assignment
+   H1, H2, H3, H4, H5, H6 with agent researcher. Use the same open assignment
    for every peer. The extension standardises the text. Give nonempty context, task
    and solutionSpace. Wait for the blocking call to return.
-2. Read both boards and /foxtrot/F*/handoff.md and /golf/G*/handoff.md.
+2. Read both boards and /foxtrot/F*/handoff.md and /hotel/H*/handoff.md.
    Record gaps and evidence paths even if incomplete. Save the interim log. Commission
    exactly one blocking reviewer item named Review with a fresh task call. Ask for
    independent verification against the brief, the evidence and the submitted files.
