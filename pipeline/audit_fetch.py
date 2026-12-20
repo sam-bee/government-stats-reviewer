@@ -3,14 +3,11 @@ import contextlib
 import datetime as dt
 import hashlib
 import http.client
-import ipaddress
 import json
-import os
+from pathlib import Path
 import re
 import signal
-import socket
 import ssl
-import stat
 import sys
 import tempfile
 from urllib.parse import unquote, urljoin, urlsplit, urlunsplit
@@ -33,28 +30,9 @@ def checked(url):
     return u._replace(fragment="")
 
 
-def public_socket(address, timeout, source_address=None):
-    host, port = address
-    answers = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    for _, _, _, _, addr in answers:
-        ip = ipaddress.ip_address(addr[0])
-        if (not ip.is_global or ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_private
-                or (ip.version == 6 and ip.is_site_local)):
-            raise ValueError("non-public destination")
-    # Dial a validated numeric address. HTTPSConnection retains the original name for TLS.
-    last = OSError("no address")
-    for _, _, _, _, addr in answers:
-        try:
-            return socket.create_connection((addr[0], port), timeout, source_address)
-        except OSError as exc:
-            last = exc
-    raise last
-
-
 @contextlib.contextmanager
 def request(u, *, timeout=18):
     conn = http.client.HTTPSConnection(u.hostname, timeout=timeout, context=ssl.create_default_context())
-    conn._create_connection = public_socket
     try:
         conn.request("GET", urlunsplit(("", "", u.path or "/", u.query, "")),
                      headers={"User-Agent": "PublicDataAudit/1.0", "Accept-Encoding": "identity"})
@@ -69,7 +47,7 @@ def name_for(value):
     return re.sub(r"[^A-Za-z0-9._-]", "_", value).strip("._-")[-100:] or "download"
 
 
-def preserve(response, info, folder):
+def preserve(response, info):
     headers = response.headers
     if headers.get("Content-Encoding", "identity").lower() != "identity":
         raise ValueError("unexpected content encoding")
@@ -78,10 +56,13 @@ def preserve(response, info, folder):
         raise ValueError("empty or excessive content length")
     name = name_for(headers.get_filename() or urlsplit(info["final_url"]).path)
     info["name"] = name
-    fd, tmp = tempfile.mkstemp(dir="objects")
+    objects_dir = Path("objects")
+    objects_dir.mkdir(exist_ok=True)
+    tmp = None
     try:
         digest, size, prefix = hashlib.sha256(), 0, b""
-        with os.fdopen(fd, "wb") as f:
+        with tempfile.NamedTemporaryFile(dir=objects_dir, delete=False) as f:
+            tmp = Path(f.name)
             while chunk := response.read(128 * 1024):
                 size += len(chunk)
                 if size > MAX_BYTES:
@@ -96,18 +77,17 @@ def preserve(response, info, folder):
         if html and any(FILE.search(s) for s in [name, *(unquote(urlsplit(info[k]).path) for k in ("url", "final_url"))]):
             raise ValueError("received HTML instead of the requested document")
         sha = digest.hexdigest()
-        target = next((obj for obj in os.listdir(folder) if obj.startswith(sha + "-")), sha + "-" + name)
-        duplicate = False
-        try:
-            os.link(tmp, target, dst_dir_fd=folder, follow_symlinks=False)
-        except FileExistsError:
-            # Reuse the stored path without reading it again. The Reviewer checks it at the end.
-            if not stat.S_ISREG(os.stat(target, dir_fd=folder, follow_symlinks=False).st_mode):
-                raise ValueError("invalid existing object")
-            duplicate = True
+        existing = next((p.name for p in objects_dir.iterdir() if p.name.startswith(sha + "-") and p.is_file()), None)
+        if existing:
+            target, duplicate = existing, True
+        else:
+            target, duplicate = sha + "-" + name, False
+            tmp.replace(objects_dir / target)
+            tmp = None
         info.update(path="objects/" + target, sha256=sha, size=size, duplicate=duplicate, html=html)
     finally:
-        os.unlink(tmp)
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 def download(url, info):
@@ -125,30 +105,21 @@ def download(url, info):
                 continue
             if response.status != 200:
                 raise ValueError("HTTP status " + str(response.status))
-            os.makedirs("objects", exist_ok=True)
-            folder = os.open("objects", os.O_DIRECTORY | os.O_NOFOLLOW)
-            try:
-                preserve(response, info, folder)
-            finally:
-                os.close(folder)
+            preserve(response, info)
             return
 
 
 def run(url):
     info = {"ok": False}
     try:
-        log = os.open("fetches.jsonl", os.O_APPEND | os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
-        with os.fdopen(log, "ab", buffering=0) as output:
-            st = os.fstat(log)
-            if not stat.S_ISREG(st.st_mode) or st.st_nlink != 1:
-                raise ValueError("unsafe fetch log")
-            try:
-                download(url, info)
-                info["ok"] = True
-            except Exception as exc:
-                info["error"] = (str(exc) if type(exc) is ValueError else type(exc).__name__)[:250]
-            info["utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
-            output.write((json.dumps(info) + "\n").encode())
+        download(url, info)
+        info["ok"] = True
+    except Exception as exc:
+        info["error"] = (str(exc) if type(exc) is ValueError else type(exc).__name__)[:250]
+    info["utc"] = dt.datetime.now(dt.timezone.utc).isoformat()
+    try:
+        with Path("fetches.jsonl").open("a", encoding="utf-8") as output:
+            output.write(json.dumps(info) + "\n")
     except Exception as exc:
         info.update(ok=False, error="cannot record retrieval: " + type(exc).__name__)
     return info
