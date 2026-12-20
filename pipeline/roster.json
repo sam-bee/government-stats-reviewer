@@ -27,7 +27,7 @@
     "H4":                 {"model": "openai",   "effort": "high"},
     "H5":                 {"model": "deepseek", "effort": "high"},
     "H6":                 {"model": "mistral",  "effort": "max"},
-    "reviewer":           {"model": "deepseek", "effort": "high"}
+    "reviewer":           {"model": "deepseek", "effort": "max"}
   },
   "tools": {
     "main": ["audit_shell", "task"],

@@ -1,7 +1,7 @@
 ---
 name: reviewer
 description: Reconcile and verify both teams’ submissions against the original evidence.
-thinkingLevel: high
+thinkingLevel: max
 tools: audit_shell
 blocking: true
 mcp: false
