@@ -18,7 +18,7 @@ questions independently; only the Lead and Reviewer can read both sets of result
 
 ## Run on Linux
 
-Install [Oh My Pi 19.7.0](https://github.com/can1357/oh-my-pi/tree/v19.7.0), Python 3.14
+Install [Oh My Pi 19.8.6](https://github.com/can1357/oh-my-pi/tree/v19.8.6), Python 3.14
 with venv, Bubblewrap with unprivileged namespaces, Poppler utilities, ripgrep, unzip,
 flock and jq. For interactive publisher pages (`playwright_official`), also install Node 22+,
 `@playwright/cli` (at `/usr/local/bin/playwright-cli`) and Chrome (at
