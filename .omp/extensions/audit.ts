@@ -18,10 +18,7 @@ function expected(name) {
 }
 
 function allowed(name) {
-  if (name === "main") return ["audit_shell", "task"];
-  if (name === "document-retriever") return ["audit_shell", "fetch_official", "playwright_official", "web_search"];
-  if (name === "reviewer") return ["audit_shell"];
-  return slots.includes(name) ? ["audit_shell", "audit_board", "playwright_official", "web_search"] : [];
+  return roster.tools[slots.includes(name) ? "researcher" : name] ?? [];
 }
 
 function matches(ctx) {
@@ -130,23 +127,14 @@ const review = {
     solutionSpace: "Select important claims and passes to test independently. Record limitations."}],
 };
 
-export function exhausted(message) {
-  if (message.stopReason !== "error") return false;
-  const reason = [message.errorMessage, message.errorClassificationMessage].join(" ");
-  return message.errorStatus === 402 || Boolean(message.errorId & 0x00080000) ||
-    /insufficient[ _-]*(balance|credit|quota)|usage[ _-]*limit|quota[ _-]*(exceeded|exhausted)|out of (tokens|credits)|payment required|credit balance is too low|exceeded your current quota/i.test(reason);
-}
-
 export default function audit(pi) {
   // OMP 19.7.0 predates Nano. Register the Studio key only when it is set.
-  const hasKey = Boolean(process.env.MISTRAL_API_KEY?.trim());
-  if (hasKey) pi.registerProvider("mistral", roster.mistral);
+  if (process.env.MISTRAL_API_KEY?.trim()) pi.registerProvider("mistral", roster.mistral);
   const z = pi.zod;
   const stop = process.env.AUDIT_EVENTS && process.env.AUDIT_EVENTS + ".stop";
   const stopped = () => stop && existsSync(stop);
   const route = new Map();
   let phase = "intake";
-  let checked = false;
   function halt(ctx, reason) {
     record(ctx, reason);
     if (stop && !stopped()) writeFileSync(stop, reason, {mode: 0o600});
@@ -195,7 +183,6 @@ export default function audit(pi) {
   });
   pi.on("before_provider_request", (event, ctx) => {
     if (stopped()) { ctx.abort(); return {}; }
-    if (!hasKey) { halt(ctx, "setup-blocked"); return {}; }
     if (!matches(ctx)) { halt(ctx, "provider-blocked"); return {}; }
     const level = pi.getThinkingLevel();
     const wire = event.payload?.reasoning?.effort ?? event.payload?.reasoning_effort;
@@ -204,15 +191,6 @@ export default function audit(pi) {
       halt(ctx, "effort-blocked");
       return {};
     }
-    if (checked) return;
-    const prompt = ctx.getSystemPrompt().join("\n");
-    const peer = slots.includes(role(ctx));
-    const accurate = !/research.assistant|foxtrot-research|hotel-research|delegate early/i.test(prompt)
-      && (!peer || (prompt.includes("one of six equal researchers") && prompt.includes("audit_board")
-        && prompt.includes("cannot delegate") && prompt.includes("handoff.md")));
-    record(ctx, "prompt", {accurate, level, wire});
-    if (!accurate) { halt(ctx, "setup-blocked"); return {}; }
-    checked = true;
   });
   pi.on("message_end", ({message}, ctx) => {
     if (message.role !== "assistant") return;
@@ -223,7 +201,7 @@ export default function audit(pi) {
     }
     record(ctx, "usage", {usage, stopReason: message.stopReason, actualModel: message.model,
       actualProvider: message.provider, level: pi.getThinkingLevel()});
-    if (exhausted(message)) halt(ctx, "quota-exhausted");
+    if (message.stopReason === "error" && message.errorStatus === 402) halt(ctx, "quota-exhausted");
     else if (message.stopReason === "error" && [401, 403].includes(message.errorStatus)) halt(ctx, "setup-blocked");
     else if (message.stopReason !== "error" && message.provider && message.model &&
       expected(role(ctx)) !== message.provider + "/" + message.model) halt(ctx, "provider-blocked");

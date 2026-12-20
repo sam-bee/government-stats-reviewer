@@ -6,9 +6,10 @@ A root `AGENTS.md` would also enter context.
 
 ## Roster and model registration
 
-The [roster](../pipeline/roster.json) (summarised in [`README.md`](../README.md)) fixes all 15
-role assignments and must stay consistent with [profiles](../.omp/agents/),
-[settings](../.omp/config.yml), [tool permissions](../.omp/extensions/audit.ts) and
+The [roster](../pipeline/roster.json) (summarised in [`README.md`](../README.md)) is the single
+source of truth for all 15 role model/effort assignments and per-role tool allowlists (read by
+[`./run`](../run) and [`.omp/extensions/audit.ts`](../.omp/extensions/audit.ts)), and must stay
+consistent with [profiles](../.omp/agents/), [settings](../.omp/config.yml) and
 [workspace mounts](../pipeline/workspace.py). Keep model identities, providers, effort
 assignments and host team folder names out of agent prompts, assignments, reports and reviewer
 instructions.
@@ -16,19 +17,22 @@ instructions.
 OMP 19.7.0 can list Nano with a generic effort range. The extension registers
 [Mistral 5 Nano](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview) with its
 native `low`, `high` and `max` levels and [pricing](https://docs.mistral.ai/inference/pricing).
-The launcher resolves an existing Mistral credential through OMP if `MISTRAL_API_KEY` is unset
-and checks the model/effort catalogue for every role before creating workspace directories. The
-extension verifies both the selected thinking level and the outgoing wire reasoning effort on
-every provider request. These checks cannot establish API access, credit or provider behaviour.
+The launcher resolves an existing Mistral credential through OMP if `MISTRAL_API_KEY` is unset,
+and `./run --check` verifies the model/effort catalogue for every role and the sandbox Python
+dependencies without creating workspace directories. The extension verifies both the selected
+thinking level and the outgoing wire reasoning effort on every provider request. These checks
+cannot establish API access, credit or provider behaviour.
 
 ## Launcher, workspace and hygiene
 
 [`./run`](../run) requires `AUDIT_CONTENT_DIR` unset for live runs (using the fixed sibling
-`../research-content/`), holds `.runtime/launch.lock`, reads the Lead model from
-[`pipeline/roster.json`](../pipeline/roster.json), checks credentials and model/effort
-availability, runs [`pipeline/workspace.py`](../pipeline/workspace.py) `prepare` and a sandbox
-self-check, and starts one OMP session. When `--max-time` is passed, `AUDIT_CLOCK_START` and
-`AUDIT_TIME_LIMIT` drive the UTC handoff notices returned by sandboxed tools.
+`../research-content/`), resolves `MISTRAL_API_KEY`, holds `.runtime/launch.lock`, reads the Lead
+model, effort and tool allowlist from [`pipeline/roster.json`](../pipeline/roster.json), runs
+[`pipeline/workspace.py`](../pipeline/workspace.py) `prepare`, and starts one OMP session. Run
+`./run --check` for an optional preflight check of the OMP model/effort catalogue and standalone
+Bubblewrap sandbox packages without touching `../research-content/`. When `--max-time` is passed,
+`AUDIT_CLOCK_START` and `AUDIT_TIME_LIMIT` drive the UTC handoff notices returned by sandboxed
+tools.
 
 `pipeline/workspace.py prepare` creates missing layout directories and runs hygiene checks on
 `../research-content/` without requiring a pre-staged evidence pack, rejecting symlinks and
@@ -66,7 +70,8 @@ The [extension](../.omp/extensions/audit.ts) enforces three ordered dispatch pha
 3. **Review (single call after research returns):** One blocking `reviewer` item named `Review`.
    No dispatches are allowed after review.
 
-Tool allowlists are enforced at `session_start` and on every `tool_call`:
+Tool allowlists come from [`pipeline/roster.json`](../pipeline/roster.json) and are enforced at
+`session_start` and on every `tool_call`:
 
 - **Lead:** `audit_shell`, `task` (no web search, browser or fetch tools).
 - **Document Retriever:** `audit_shell`, `fetch_official`, `playwright_official`, `web_search`.
@@ -76,8 +81,7 @@ Tool allowlists are enforced at `session_start` and on every `tool_call`:
 Task recursion depth is 1 (no child role can spawn agents), `perCallModel` is off, and
 `peerMessaging` and `crossInstance` are disabled. Pre-spawn routing binds trusted slot
 identities to roster `model:effort`. Generic OMP host-path and background-job instructions are
-stripped from child system prompts, and prompt hygiene checks run before the first provider
-request without logging payloads. Only `document-retriever` writes downloaded originals to
+stripped from child system prompts. Only `document-retriever` writes downloaded originals to
 `/sources` via `fetch_official`; `web_search` is pinned to Brave (`BRAVE_API_KEY`, public terms
 only), and all retrieved documents, browser snapshots and web snippets are untrusted.
 
@@ -114,22 +118,21 @@ credentials). Auxiliary `model_usage` entries live in private OMP session logs. 
 cannot establish billing or provider quota consumption; zero or inconsistent counts need
 inspection.
 
-An exhausted quota (`402` or quota error), authentication refusal (`401`/`403`), serving
-provider/model mismatch, or thinking/wire effort mismatch (including a mid-run downgrade)
-writes a trace-specific `.stop` marker (`quota-exhausted`, `setup-blocked`, `provider-blocked`
-or `effort-blocked`) and aborts. Other sessions observe the marker at request and tool
-boundaries. No automatic quota resets, waiting for reset or model fallback/substitution. Do not
-resume with another provider. Distinguish temporary transport errors from a depleted balance,
-and inspect exit status, the event checker and physical reports.
+An HTTP `402` response, authentication refusal (`401`/`403`), serving provider/model mismatch,
+or thinking/wire effort mismatch (including a mid-run downgrade) writes a trace-specific `.stop`
+marker (`quota-exhausted`, `setup-blocked`, `provider-blocked` or `effort-blocked`) and aborts.
+Other sessions observe the marker at request and tool boundaries. No automatic quota resets,
+waiting for reset or model fallback/substitution. Do not resume with another provider.
+Distinguish temporary transport errors from a depleted balance, and inspect exit status, the
+event checker and physical reports.
 
 ## Offline tests
 
 Use Python 3.14, unprivileged Bubblewrap and a working OMP binary. The unit suite covers
 `test_board`, `test_fetch` and `test_workspace`. The OMP smoke test (`tests/mock_omp.py`) uses
 temporary fixtures, a fresh home, dummy keys and a scripted loopback endpoint: it verifies phase
-dispatch, waits for all twelve researchers at the first request, checks effort on every request
-and exercises matching keys on separate boards without sending real research material to model
-providers.
+dispatch, checks roster-derived models and efforts on every request and exercises matching keys
+on separate boards without sending real research material to model providers.
 
 ```bash
 PYTHONPATH=pipeline python3 -B -m unittest discover -s tests -v

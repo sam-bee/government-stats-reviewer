@@ -29,6 +29,12 @@
     "H6":                 {"model": "mistral",  "effort": "max"},
     "reviewer":           {"model": "deepseek", "effort": "high"}
   },
+  "tools": {
+    "main": ["audit_shell", "task"],
+    "document-retriever": ["audit_shell", "fetch_official", "playwright_official", "web_search"],
+    "researcher": ["audit_shell", "audit_board", "playwright_official", "web_search"],
+    "reviewer": ["audit_shell"]
+  },
   "mistral": {
     "baseUrl": "https://api.mistral.ai/v1",
     "api": "openai-completions",

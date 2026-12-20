@@ -8,10 +8,6 @@ if [[ -n ${AUDIT_CONTENT_DIR:-} ]]; then
   exit 1
 fi
 test -x .venv/bin/python || { echo 'Prepare .venv first (see README).' >&2; exit 1; }
-mkdir -p .runtime
-exec 9>.runtime/launch.lock
-flock -n 9 || { echo 'A launch is already active' >&2; exit 1; }
-lead="$(jq -r '.models[.roles.main.model]' pipeline/roster.json)"
 # Resolve the same Studio key as OMP, including its local credential store.
 if [[ -z ${MISTRAL_API_KEY:-} ]]; then
   MISTRAL_API_KEY="$(omp token mistral 2>/dev/null)" || MISTRAL_API_KEY=
@@ -21,19 +17,36 @@ if [[ -z ${MISTRAL_API_KEY:-} ]]; then
   fi
   export MISTRAL_API_KEY
 fi
-# Verify the exact model and effort combinations before preparing the workspace.
-if ! omp models --no-extensions --extension "$PWD/.omp/extensions/audit.ts" --json |
-    jq -e --slurpfile roster pipeline/roster.json '
-      $roster[0] as $r | .models as $catalogue |
-      all($r.roles[]; . as $role |
-        any($catalogue[]; .selector == $r.models[$role.model] and
-          (.thinking | index($role.effort) != null)))' >/dev/null; then
-  echo "Missing a required model or reasoning level. Check OMP and provider credentials." >&2
-  exit 1
+# Optional preflight: verify model/effort catalogue and standalone Bubblewrap packages.
+if [[ ${1:-} == --check && $# -eq 1 ]]; then
+  if ! omp models --no-extensions --extension "$PWD/.omp/extensions/audit.ts" --json |
+      jq -e --slurpfile roster pipeline/roster.json '
+        $roster[0] as $r | .models as $catalogue |
+        all($r.roles[]; . as $role |
+          any($catalogue[]; .selector == $r.models[$role.model] and
+            (.thinking | index($role.effort) != null)))' >/dev/null; then
+    echo "Missing a required model or reasoning level. Check OMP and provider credentials." >&2
+    exit 1
+  fi
+  /usr/bin/bwrap --die-with-parent --unshare-all --new-session --clearenv \
+    --ro-bind /usr /usr --symlink usr/bin /bin --symlink usr/lib /lib --symlink usr/lib64 /lib64 \
+    --proc /proc --dev /dev --tmpfs /tmp \
+    --ro-bind "$PWD/.venv" /venv --ro-bind "$PWD/RULES.md" /RULES.md \
+    --setenv PATH /venv/bin:/usr/bin:/bin --setenv HOME /tmp --setenv LANG C.UTF-8 \
+    --setenv OPENBLAS_NUM_THREADS 1 --setenv OMP_NUM_THREADS 1 --setenv PYTHONDONTWRITEBYTECODE 1 \
+    --chdir /tmp -- /bin/bash --noprofile --norc -c \
+    'test -r /RULES.md && python -c "import pandas, openpyxl, xlrd, pypdf, bs4"'
+  echo "Preflight checks passed."
+  exit 0
 fi
+mkdir -p .runtime
+exec 9>.runtime/launch.lock
+flock -n 9 || { echo 'A launch is already active' >&2; exit 1; }
+lead="$(jq -r '.models[.roles.main.model]' pipeline/roster.json)"
+lead_effort="$(jq -r '.roles.main.effort' pipeline/roster.json)"
+lead_tools="$(jq -r '.tools.main | join(",")' pipeline/roster.json)"
 AUDIT_CONTENT_DIR="$(python3 -Es pipeline/workspace.py prepare)"
 export AUDIT_CONTENT_DIR
-python3 -Es pipeline/workspace.py main shell 'test -r /RULES.md && python -c "import pandas, openpyxl, xlrd, pypdf, bs4"'
 export AUDIT_EVENTS="$PWD/.runtime/$(date -u +%Y%m%dT%H%M%SZ)-$$.jsonl"
 # Mirror an explicit OMP deadline for progress hints. Never supply a default time limit.
 export AUDIT_CLOCK_START="$(date -u +%s)"
@@ -50,5 +63,5 @@ for arg in "$@"; do
   previous="$arg"
 done
 echo "Trace ${AUDIT_EVENTS##*/}" >&2
-exec omp --trusted-extension "$PWD/.omp/extensions/audit.ts" --tools audit_shell,task \
-  --no-lsp --no-title --no-judge --no-spotlight --model "$lead:high" --thinking high "$@"
+exec omp --trusted-extension "$PWD/.omp/extensions/audit.ts" --tools "$lead_tools" \
+  --no-lsp --no-title --no-judge --no-spotlight --model "$lead:$lead_effort" --thinking "$lead_effort" "$@"

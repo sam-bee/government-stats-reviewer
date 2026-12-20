@@ -1,7 +1,6 @@
 ---
 name: researcher
 description: One of six equal researchers conducting an evidence audit through a shared board.
-thinkingLevel: high
 tools: audit_shell, audit_board, playwright_official, web_search
 blocking: true
 mcp: false

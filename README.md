@@ -46,9 +46,10 @@ existing brief and accepted sources for the same investigation can be resumed in
 
 `./run` starts an interactive conversation with the Lead by default and passes through OMP CLI
 flags when wanted, such as `./run --max-time 110m` for a timed session or
-`./run --max-time 110m --print 'Audit ...'` for an unattended run. When `--max-time` is set,
-the harness displays UTC handoff targets to pace retrieval, research, review and summary;
-agents may finish earlier.
+`./run --max-time 110m --print 'Audit ...'` for an unattended run. Run `./run --check` for an
+optional preflight check of models, credentials and sandbox packages without touching
+`../research-content/`. When `--max-time` is set, the harness displays UTC handoff targets to
+pace retrieval, research, review and summary; agents may finish earlier.
 
 Official sources and the catalogue are stored in `../research-content/01-raw-official-documents/`,
 team files under `../research-content/02-foxtrot-research/` and
