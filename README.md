@@ -1,8 +1,10 @@
 # Public Data Research Harness
 
-Ask a question about UK public statistics. One OpenAI GPT-6.3 Astra Lead agrees the brief with
-you, dispatches a DeepSeek Flash Document Retriever to collect and catalogue official sources
-when needed, and launches two isolated six-person research teams concurrently. Each team
+Ask about public financial and statistical claims, including figures from earnings calls.
+
+One OpenAI GPT-6.3 Astra Lead agrees the brief with you, dispatches a DeepSeek Flash Document
+Retriever to collect and catalogue official sources when needed, and launches two isolated
+six-person research teams concurrently. Each team
 self-organises on a private board in separate workspaces. A single DeepSeek Flash Reviewer
 reconciles and verifies their work offline after both teams finish, and the Lead writes the
 final summary.
