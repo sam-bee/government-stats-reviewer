@@ -17,10 +17,10 @@ offline.
 
    ```json
    {
-     "url": "https://www.gov.uk/example-statistics",
+     "url": "https://example.org/statistics",
      "steps": [
-       {"name": "File type", "option": "CSV"},
-       {"name": "Show downloads"}
+       {"name": "<selector name from snapshot>", "option": "CSV"},
+       {"name": "<button name from snapshot>"}
      ]
    }
    ```

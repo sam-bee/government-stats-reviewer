@@ -1,9 +1,9 @@
 ---
-name: uk-official-sources
-description: Find, verify and preserve UK government publications, underlying tables, historical editions, methods and corrections for a public data audit.
+name: official-sources
+description: Find, verify and preserve government publications, underlying tables, historical editions, methods and corrections for a public data audit.
 ---
 
-# Acquiring UK official statistics
+# Acquiring official statistics
 
 Read the brief. Map each requested period and geography to a named publication or table. Separate reference
 period from publication date, financial from calendar years, estimates from outturns and original from revised
@@ -12,24 +12,18 @@ figures. Check the acquisition record before downloading. Flag material ambiguit
 ## Find the publisher
 
 When searching, start with the topic, period and geography, then repeat with the exact series title and
-terms such as "underlying data", "technical notes", "revisions" or "correction". Search neighbouring
+the publisher's terms for underlying data, technical notes, revisions and corrections. Search neighbouring
 years if the title changed. Verify each item on the publisher's site.
 If the publication page builds its links dynamically, use the Playwright skill to inspect it.
 
-- [GOV.UK research and statistics](https://www.gov.uk/search/research-and-statistics) covers departmental
-  releases. Follow collection pages to annual editions, attachments and specialist publication services.
-  Check update histories. For a live GOV.UK page, insert `/api/content` before its path to inspect the
-  [Content API](https://content-api.publishing.service.gov.uk/) metadata and links where supported.
-- Search [ONS](https://www.ons.gov.uk/) and its [release calendar](https://www.ons.gov.uk/releasecalendar).
+- Follow collection pages to annual editions, attachments and specialist publication services.
+  Check update histories and API metadata where available.
+- Search the publisher's site and release calendar.
   Follow a bulletin to its datasets, methods and quality information. Check each file's previous versions.
-  For the [ONS dataset API](https://developer.ons.gov.uk/), record the dataset ID, edition, version and
-  filters. The latest edition may revise older periods. Use the [Open Geography Portal](https://geoportal.statistics.gov.uk/)
-  for classifications, boundaries and lookups appropriate to the reference date.
-- For devolved statistics check [Scotland](https://www.gov.scot/statistics-and-research/),
-  [StatsWales](https://stats.gov.wales/) and [Northern Ireland](https://www.nisra.gov.uk/official-statistics).
+  For dataset APIs, record the dataset ID, edition, version and filters. The latest edition may revise older periods.
+- Use classifications, boundaries and lookups appropriate to the reference date.
   Verify territorial coverage and comparability before combining sources.
-- [Data.gov.uk](https://www.data.gov.uk/) can help locate a publisher. For superseded releases search the
-  [UK Government Web Archive](https://webarchive.nationalarchives.gov.uk/) by original URL. Check each
+- For superseded releases search web archives by original URL. Check each
   attachment's capture date and destination separately. A captured page can link to a newer or missing file.
 
 ## Assemble the evidence
